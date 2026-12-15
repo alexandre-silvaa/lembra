@@ -4,6 +4,7 @@ import type { Pool } from 'pg';
 import { authPlugin } from './auth/plugin.js';
 import { authRoutes } from './auth/routes.js';
 import type { Config } from './config.js';
+import { pushRoutes } from './push/routes.js';
 import { reminderRoutes } from './reminders/routes.js';
 import { createSlidingWindowLimiter, type Limiter } from './security/rate-limit.js';
 import { rateLimitPlugin } from './security/rate-limit-plugin.js';
@@ -30,6 +31,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(rateLimitPlugin, { limiter: deps.limiter ?? createSlidingWindowLimiter(deps.redis) });
   await app.register(authRoutes, { config: deps.config, pool: deps.pool });
 
+  await app.register(pushRoutes, { config: deps.config, pool: deps.pool });
   await app.register(reminderRoutes, { config: deps.config, pool: deps.pool });
 
   app.get('/health', async () => ({ status: 'ok' }));
