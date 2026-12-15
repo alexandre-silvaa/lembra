@@ -1,0 +1,12 @@
+# Segredos: nunca versionar
+.env
+.env.*
+!.env.example
+
+# Dependências e build
+node_modules/
+dist/
+coverage/
+
+# Espaço de trabalho local da execução do plano
+.superpowers/
