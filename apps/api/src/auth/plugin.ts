@@ -50,12 +50,19 @@ export const authPlugin = fp<{ config: Config }>(
       }
     };
 
-    const requireAuth = async (request: FastifyRequest, reply: FastifyReply): Promise<void> => {
+    // Identifica o usuário cedo (sem recusar ninguém): o limitador precisa dele antes das rotas.
+    app.addHook('onRequest', async (request) => {
       const token = request.cookies.access;
+      if (!token) return;
       try {
-        if (!token) throw new InvalidAccessTokenError();
         request.userId = verifyAccessToken(config, token, new Date());
-      } catch {
+      } catch (err) {
+        if (!(err instanceof InvalidAccessTokenError)) throw err;
+      }
+    });
+
+    const requireAuth = async (request: FastifyRequest, reply: FastifyReply): Promise<void> => {
+      if (!request.userId) {
         await reply.code(401).send({ message: 'Sessão inválida ou expirada.' });
         return;
       }

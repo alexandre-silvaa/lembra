@@ -5,7 +5,7 @@ import { loadConfig } from './config.js';
 
 const config = loadConfig(process.env);
 const pool = new pg.Pool({ connectionString: config.databaseUrl });
-const redis = new Redis(config.redisUrl);
+const redis = new Redis(config.redisUrl, { maxRetriesPerRequest: 1, commandTimeout: 1000 });
 
 const app = await buildApp({ config, pool, redis });
 

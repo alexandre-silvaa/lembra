@@ -26,7 +26,12 @@ describe('buildApp', () => {
   });
 
   it('GET /health responde 200 {status:"ok"}', async () => {
-    app = await buildApp({ config, pool: {} as Pool, redis: {} as Redis });
+    app = await buildApp({
+      config,
+      pool: {} as Pool,
+      redis: {} as Redis,
+      limiter: { consume: async () => ({ allowed: true, remaining: 99, retryAfterSec: 0 }) },
+    });
     const res = await app.inject({ method: 'GET', url: '/health' });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ status: 'ok' });

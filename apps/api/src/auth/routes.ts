@@ -29,11 +29,17 @@ const loginBody = z.object({
 
 type UserRow = { id: string; email: string; timezone: string };
 
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+
 export const authRoutes: FastifyPluginAsync<{ config: Config; pool: Pool }> = async (
   app,
   { config, pool },
 ) => {
-  app.post('/auth/register', async (request, reply) => {
+  app.post(
+    '/auth/register',
+    { config: { rateLimit: { limit: 3, windowMs: HOUR, by: 'ip', failClosed: true } } },
+    async (request, reply) => {
     const body = registerBody.safeParse(request.body);
     if (!body.success) {
       return reply.code(422).send({ message: 'Dados inválidos.' });
@@ -55,7 +61,17 @@ export const authRoutes: FastifyPluginAsync<{ config: Config; pool: Pool }> = as
     }
   });
 
-  app.post('/auth/login', async (request, reply) => {
+  app.post(
+    '/auth/login',
+    {
+      config: {
+        rateLimit: [
+          { limit: 5, windowMs: MINUTE, by: 'ip', failClosed: true },
+          { limit: 10, windowMs: HOUR, by: 'email', failClosed: true },
+        ],
+      },
+    },
+    async (request, reply) => {
     const body = loginBody.safeParse(request.body);
     if (!body.success) {
       return reply.code(422).send({ message: 'Dados inválidos.' });
@@ -73,7 +89,13 @@ export const authRoutes: FastifyPluginAsync<{ config: Config; pool: Pool }> = as
     }
   });
 
-  app.post('/auth/refresh', { preHandler: app.requireCsrf }, async (request, reply) => {
+  app.post(
+    '/auth/refresh',
+    {
+      preHandler: app.requireCsrf,
+      config: { rateLimit: { limit: 30, windowMs: MINUTE, by: 'ip', failClosed: true } },
+    },
+    async (request, reply) => {
     const token = request.cookies.refresh;
     if (!token) {
       return reply.code(401).send({ message: 'Sessão inválida ou expirada.' });
@@ -92,7 +114,13 @@ export const authRoutes: FastifyPluginAsync<{ config: Config; pool: Pool }> = as
   });
 
   // Só o CSRF é exigido: quem está com o token de acesso vencido ainda precisa conseguir sair.
-  app.post('/auth/logout', { preHandler: app.requireCsrf }, async (request, reply) => {
+  app.post(
+    '/auth/logout',
+    {
+      preHandler: app.requireCsrf,
+      config: { rateLimit: { limit: 30, windowMs: MINUTE, by: 'ip', failClosed: true } },
+    },
+    async (request, reply) => {
     const token = request.cookies.refresh;
     if (token) await revokeFamilyByToken(pool, token);
     app.clearSessionCookies(reply);

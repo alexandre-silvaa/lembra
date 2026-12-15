@@ -5,6 +5,9 @@ import { buildApp } from '../app.js';
 import { loadConfig } from '../config.js';
 import { setupTestDb, type TestDb } from '../db/test-db.js';
 
+// Estes testes exercitam as rotas, não o limite (que tem testes próprios): o limitador sempre permite.
+const allowAll = { consume: async () => ({ allowed: true, remaining: 99, retryAfterSec: 0 }) };
+
 let db: TestDb;
 let app: FastifyInstance;
 
@@ -52,7 +55,7 @@ function withSession(res: Res, method: 'GET' | 'POST', url: string, csrfHeader?:
 
 beforeAll(async () => {
   db = await setupTestDb();
-  app = await buildApp({ config: loadConfig(env), pool: db.appPool, redis: {} as Redis });
+  app = await buildApp({ config: loadConfig(env), pool: db.appPool, redis: {} as Redis, limiter: allowAll });
 });
 
 afterAll(async () => {
@@ -127,6 +130,7 @@ describe('cookies em produção', () => {
       config: loadConfig({ ...env, NODE_ENV: 'production' }),
       pool: db.appPool,
       redis: {} as Redis,
+      limiter: allowAll,
     });
     try {
       const res = await prod.inject({ method: 'POST', url: '/auth/register', payload: registration });
