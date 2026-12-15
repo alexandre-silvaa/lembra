@@ -8,7 +8,9 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:provision": "tsx src/db/provision-cli.ts",
+    "worker": "tsx src/worker.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",

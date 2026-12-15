@@ -1,0 +1,46 @@
+# Lembra
+
+Lembretes pessoais com notificação no celular e no computador. É um PWA multiusuário: cada pessoa cria a própria conta, cadastra lembretes (únicos ou recorrentes) e recebe um push na hora certa, mesmo com o app fechado. A segurança é o destaque do projeto: senhas com argon2id, sessão em cookies, limite de requisições, isolamento por usuário no banco e texto dos lembretes cifrado.
+
+## Estado
+
+| Parte | Situação |
+|---|---|
+| API e worker (`apps/api`) | pronta, com testes contra Postgres e Redis reais |
+| Front-end PWA (`apps/web`) | a fazer (plano 2) |
+| Implantação na VM da Oracle (Caddy, Compose de produção, backup, runbook) | a fazer (plano 3) |
+
+## Estrutura
+
+```
+apps/api/                       API (Fastify) e worker de envio, no mesmo pacote
+docs/superpowers/specs/         design do projeto
+docs/superpowers/plans/         planos de implementação
+docker-compose.dev.yml          Postgres 16 e Redis 7 para desenvolvimento e testes
+```
+
+## Começando
+
+Pré-requisitos: Node 22 ou mais novo e Docker.
+
+```bash
+npm ci
+docker compose -f docker-compose.dev.yml up -d postgres redis
+npm run verify        # lint, typecheck e todos os testes
+```
+
+O passo a passo para rodar a API e o worker, as variáveis de ambiente, as rotas e as decisões de segurança estão em [`apps/api/README.md`](apps/api/README.md).
+
+## Scripts
+
+| Comando | O que faz |
+|---|---|
+| `npm run verify` | lint, typecheck e testes (precisa do Postgres e do Redis de desenvolvimento no ar) |
+| `npm run test:docker` | os mesmos testes dentro de um contêiner, para ambientes que bloqueiam binários não assinados |
+| `npm run build` | compila a API para `apps/api/dist` |
+| `npm run docker:build` | constrói a imagem `lembra-api` (API e worker) |
+
+## Documentos
+
+- Design: [`docs/superpowers/specs/2026-12-14-lembra-design.md`](docs/superpowers/specs/2026-12-14-lembra-design.md)
+- Plano 1 (API e worker): [`docs/superpowers/plans/2026-12-14-lembra-api.md`](docs/superpowers/plans/2026-12-14-lembra-api.md)

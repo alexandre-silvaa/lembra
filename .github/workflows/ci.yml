@@ -41,5 +41,14 @@ jobs:
         run: npm run typecheck
       - name: Testes
         run: npm test
+      - name: Build
+        run: npm run build -w apps/api
       - name: Dependências vulneráveis
         run: npm audit --audit-level=high
+
+  imagem:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construir a imagem da API
+        run: docker build -t lembra-api -f apps/api/Dockerfile .

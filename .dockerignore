@@ -1,0 +1,11 @@
+# Nada disto entra na imagem: dependências são instaladas dentro dela e segredos ficam de fora.
+.git
+.github
+.superpowers
+**/node_modules
+**/dist
+.env
+.env.*
+!.env.example
+docs
+*.log

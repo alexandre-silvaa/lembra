@@ -14,7 +14,9 @@
     "typecheck": "npm run typecheck -w apps/api",
     "test": "npm test -w apps/api",
     "test:docker": "docker compose -f docker-compose.dev.yml run --rm test",
-    "verify": "npm run lint && npm run typecheck && npm test"
+    "verify": "npm run lint && npm run typecheck && npm test",
+    "build": "npm run build -w apps/api",
+    "docker:build": "docker build -t lembra-api -f apps/api/Dockerfile ."
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
