@@ -93,11 +93,11 @@ Tudo em JSON. Rotas "com sessão" exigem o cookie `access`; as que alteram dados
 | `POST /auth/register` | não | cria a conta e abre a sessão (`201`) |
 | `POST /auth/login` | não | abre a sessão |
 | `POST /auth/refresh` | só CSRF | renova a sessão (rotação do refresh) |
-| `POST /auth/logout` | só CSRF | encerra a sessão e apaga os cookies (`204`) |
+| `POST /auth/logout` | só CSRF | encerra a sessão e apaga os cookies (`204`). Corpo opcional `{ endpoint }`: desassocia esse aparelho de push do usuário que sai (aparelho compartilhado) |
 | `GET /me` | sim | `{ id, email, timezone }` |
 | `POST /reminders` | sim | cria `{ title, note?, dueAt, timezone, recurrence?: { freq } }` |
 | `GET /reminders?status=pending\|history&cursor=&limit=` | sim | lista paginada: `pending` traz `pending` e `sent`; `history` traz `done`, `failed` e `cancelled` |
-| `GET /reminders/:id` · `PATCH` · `DELETE` | sim | lê, altera (mudar `dueAt` reagenda) e apaga |
+| `GET /reminders/:id` · `PATCH` · `DELETE` | sim | lê, altera (mudar `dueAt` reagenda) e apaga. A recorrência é da série: mudá-la numa ocorrência vale para a próxima pendente, e `recurrence: null` encerra a série |
 | `POST /reminders/:id/complete` | sim | conclui (uma série recorrente continua) |
 | `POST /reminders/:id/snooze` | sim | `{ minutes: 1..1440 }`: volta a `pending` mais tarde |
 | `GET /push/vapid-public-key` | sim | `{ publicKey }` |
@@ -110,7 +110,7 @@ Limites principais: título até 200 e nota até 2000 caracteres (um emoji vale 
 ## Segurança
 
 - **Senhas:** argon2id. A resposta de login é idêntica para e-mail inexistente, senha errada e conta bloqueada, e o tempo é igualado com um hash descartável. Cinco falhas bloqueiam a conta por 15 minutos.
-- **Sessão:** token de acesso de 15 minutos e refresh de 30 dias, ambos em cookies `httpOnly` + `SameSite=Strict` (+ `Secure` fora de teste). O refresh é aleatório, de 256 bits, e só o hash SHA-256 fica no banco. A cada uso ele é trocado; reaproveitar um token já trocado indica roubo e derruba a família inteira.
+- **Sessão:** token de acesso de 15 minutos e refresh de 30 dias, ambos em cookies `httpOnly` + `SameSite=Strict` (+ `Secure` fora de teste). O refresh é aleatório, de 256 bits, e só o hash SHA-256 fica no banco. A cada uso ele é trocado; reaproveitar um token já trocado indica roubo e derruba a família inteira. Exceção: a mesma troca repetida em até 20 segundos, com o sucessor ainda sem uso (duas abas ao mesmo tempo, resposta perdida na rede), recebe outro refresh na mesma família em vez de derrubar a sessão.
 - **CSRF:** cabeçalho `x-csrf-token` igual ao cookie `csrf` em toda requisição que altera dados. A API só aceita `application/json`.
 - **Limite de requisições** (janela deslizante no Redis, 429 com `Retry-After`): 120/min por IP em tudo; 60/min por usuário autenticado; login 5/min por IP e 10/hora por e-mail; cadastro 3/hora por IP; refresh 30/min por IP. Em `/auth/*`, se o Redis cair a resposta é `503` (falha fechada); nas demais rotas o limite é ignorado e o erro é registrado.
 - **Isolamento:** Row Level Security no Postgres para lembretes e assinaturas. A API é o papel `lembra_app` e define o usuário em cada transação; o worker é o papel `lembra_worker`, com privilégios mínimos (não apaga lembretes). Os testes provam que um usuário não lê nem altera dados de outro.
@@ -131,4 +131,11 @@ Em cada ciclo, um lembrete por vez, cada um na própria transação: seleciona u
 - Um lembrete ilegível (`decrypt_failed`) ou com agenda inválida (`invalid_schedule`) vira `failed` e não trava a fila.
 - Worker parado por horas: ao voltar, envia o lembrete atrasado **uma vez**; a próxima ocorrência de uma série é sempre a primeira depois de agora.
 
-Limite conhecido: o envio acontece dentro da transação. Se o processo cair entre o envio e o `COMMIT`, o lembrete pode ser enviado de novo (nunca se perde).
+Se o banco recusar o resultado depois de um envio bem-sucedido, a falha é contada (com o mesmo recuo) e, esgotadas as tentativas, o lembrete vira `failed` com `post_send_error`; ele não é reenviado a cada ciclo.
+
+Limites conhecidos:
+
+- O envio acontece dentro da transação. Se o processo cair entre o envio e o `COMMIT`, o lembrete pode ser enviado de novo (nunca se perde).
+- O bloqueio da conta (5 falhas, 15 minutos) e o limite de 10 logins por hora por e-mail podem ser disparados por qualquer pessoa que conheça o e-mail: é o custo de proteger contra adivinhação de senha sem verificação de e-mail.
+- O token de acesso continua válido por até 15 minutos depois do logout ou da detecção de reuso.
+- As ações "Adiar" e "Concluir" da notificação exigem cookie e CSRF, que o service worker não tem com o app fechado. O plano 2 precisa de um token de ação assinado de uso único; hoje elas só funcionam com o app aberto.

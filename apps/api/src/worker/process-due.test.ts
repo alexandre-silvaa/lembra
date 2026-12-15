@@ -479,6 +479,39 @@ describe('lembretes envenenados não travam a fila', () => {
   });
 });
 
+describe('falha de banco depois do envio', () => {
+  it('conta a tentativa, recua e acaba em failed: nunca reenvia a cada ciclo para sempre', async () => {
+    const u = await seedUser();
+    await seedSub(u);
+    const broken = await seedReminder(u, { dueAt: sec(-500) });
+    await db.adminPool.query(`update reminders set recurrence = '{"freq":"daily","anchorTime":"11:59"}'::jsonb where id = $1`, [broken]);
+    await db.adminPool.query(`alter table reminders add constraint teste_sem_serie check (status <> 'pending' or due_at < timestamptz '2026-12-15 00:00:00+00')`);
+    try {
+      const sender = new FakeSender();
+      await processDueReminders(deps(sender));
+      const first = await row(broken);
+      expect(first.attempts).toBe(1);
+      expect(first.status).toBe('pending');
+      expect(first.notify_at.getTime()).toBeGreaterThan(clock.getTime()); // recuo
+
+      // Um segundo ciclo logo em seguida não reenvia.
+      await processDueReminders(deps(sender));
+      expect(sender.calls).toHaveLength(1);
+
+      // Com o tempo passando, as tentativas se esgotam em vez de reenviar para sempre.
+      for (let i = 0; i < 10; i++) {
+        clock = new Date(clock.getTime() + 2 * 3_600_000);
+        await processDueReminders(deps(sender));
+      }
+      const last = await row(broken);
+      expect([last.status, last.failure_reason]).toEqual(['failed', 'post_send_error']);
+      expect(sender.calls).toHaveLength(6);
+    } finally {
+      await db.adminPool.query('alter table reminders drop constraint teste_sem_serie');
+    }
+  });
+});
+
 describe('log', () => {
   it('o título decifrado vai no payload e não aparece em nenhum log', async () => {
     const u = await seedUser();

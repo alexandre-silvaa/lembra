@@ -16,6 +16,7 @@ let db: TestDb;
 let userId: string;
 const cfg = { jwtSecret: 'segredo-de-teste-com-mais-de-32-caracteres' };
 const now = new Date('2026-12-14T12:00:00Z');
+const plusSeconds = (d: Date, s: number) => new Date(d.getTime() + s * 1000);
 const plusMinutes = (d: Date, m: number) => new Date(d.getTime() + m * 60_000);
 const plusDays = (d: Date, n: number) => plusMinutes(d, n * 24 * 60);
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -76,6 +77,34 @@ describe('verifyAccessToken', () => {
 });
 
 describe('rotateRefresh', () => {
+  it('a mesma troca repetida logo em seguida (duas abas, resposta perdida) não derruba a sessão', async () => {
+    const s1 = await issueSession(db.appPool, cfg, userId, now);
+    const a = await rotateRefresh(db.appPool, cfg, s1.refresh, now);
+    const b = await rotateRefresh(db.appPool, cfg, s1.refresh, plusSeconds(now, 5));
+    expect(b.tokens.refresh).not.toBe(a.tokens.refresh);
+    // As duas sessões continuam válidas, e a família não foi revogada.
+    await expect(rotateRefresh(db.appPool, cfg, a.tokens.refresh, plusSeconds(now, 6))).resolves.toBeTruthy();
+    await expect(rotateRefresh(db.appPool, cfg, b.tokens.refresh, plusSeconds(now, 7))).resolves.toBeTruthy();
+  });
+
+  it('depois da janela de tolerância o mesmo reuso é tratado como roubo', async () => {
+    const s1 = await issueSession(db.appPool, cfg, userId, now);
+    const a = await rotateRefresh(db.appPool, cfg, s1.refresh, now);
+    const reuse = await rotateRefresh(db.appPool, cfg, s1.refresh, plusSeconds(now, 60)).catch((e) => e);
+    expect(reuse.reuseDetected).toBe(true);
+    await expect(rotateRefresh(db.appPool, cfg, a.tokens.refresh, plusSeconds(now, 61))).rejects.toBeInstanceOf(
+      InvalidRefreshError,
+    );
+  });
+
+  it('o sucessor já usado fecha a tolerância: reaproveitar o antigo depois disso é roubo', async () => {
+    const s1 = await issueSession(db.appPool, cfg, userId, now);
+    const a = await rotateRefresh(db.appPool, cfg, s1.refresh, now);
+    await rotateRefresh(db.appPool, cfg, a.tokens.refresh, plusSeconds(now, 2)); // o cliente seguiu em frente
+    const reuse = await rotateRefresh(db.appPool, cfg, s1.refresh, plusSeconds(now, 4)).catch((e) => e);
+    expect(reuse.reuseDetected).toBe(true);
+  });
+
   it('troca um refresh válido por um novo e devolve o usuário', async () => {
     const s1 = await issueSession(db.appPool, cfg, userId, now);
     const r = await rotateRefresh(db.appPool, cfg, s1.refresh, plusMinutes(now, 20));
@@ -87,10 +116,11 @@ describe('rotateRefresh', () => {
   it('reaproveitar um refresh já trocado revoga toda a família', async () => {
     const s1 = await issueSession(db.appPool, cfg, userId, now);
     const s2 = await rotateRefresh(db.appPool, cfg, s1.refresh, now);
-    const reuse = await rotateRefresh(db.appPool, cfg, s1.refresh, now).catch((e) => e);
+    const later = plusMinutes(now, 5); // fora da janela de tolerância
+    const reuse = await rotateRefresh(db.appPool, cfg, s1.refresh, later).catch((e) => e);
     expect(reuse).toBeInstanceOf(InvalidRefreshError);
     expect(reuse.reuseDetected).toBe(true);
-    await expect(rotateRefresh(db.appPool, cfg, s2.tokens.refresh, now)).rejects.toBeInstanceOf(
+    await expect(rotateRefresh(db.appPool, cfg, s2.tokens.refresh, later)).rejects.toBeInstanceOf(
       InvalidRefreshError,
     );
   });
@@ -98,7 +128,7 @@ describe('rotateRefresh', () => {
   it('o erro de reuso informa de quem é a sessão; token desconhecido não informa ninguém', async () => {
     const s1 = await issueSession(db.appPool, cfg, userId, now);
     await rotateRefresh(db.appPool, cfg, s1.refresh, now);
-    const reuse = await rotateRefresh(db.appPool, cfg, s1.refresh, now).catch((e) => e);
+    const reuse = await rotateRefresh(db.appPool, cfg, s1.refresh, plusMinutes(now, 5)).catch((e) => e);
     expect(reuse.userId).toBe(userId);
     const unknown = await rotateRefresh(db.appPool, cfg, 'qualquer-coisa', now).catch((e) => e);
     expect(unknown.userId).toBeUndefined();
@@ -121,7 +151,7 @@ describe('rotateRefresh', () => {
     const outra = await issueSession(db.appPool, cfg, userId, now);
     const s1 = await issueSession(db.appPool, cfg, userId, now);
     const s2 = await rotateRefresh(db.appPool, cfg, s1.refresh, now);
-    await rotateRefresh(db.appPool, cfg, s1.refresh, now).catch(() => undefined);
+    await rotateRefresh(db.appPool, cfg, s1.refresh, plusMinutes(now, 5)).catch(() => undefined);
     expect(s2.tokens.refresh).toBeTruthy();
     await expect(rotateRefresh(db.appPool, cfg, outra.refresh, now)).resolves.toHaveProperty('userId');
   });

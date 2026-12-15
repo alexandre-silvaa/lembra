@@ -242,6 +242,52 @@ describe('recorrência', () => {
   });
 });
 
+describe('série recorrente', () => {
+  async function sentWithNext() {
+    const { body } = await create(ana, { recurrence: { freq: 'daily' } });
+    await db.adminPool.query("update reminders set status = 'sent', sent_at = now() where id = $1", [body.id]);
+    await db.adminPool.query(
+      `insert into reminders (user_id, series_id, title_enc, note_enc, due_at, timezone, recurrence, notify_at)
+       select user_id, series_id, title_enc, note_enc, due_at + interval '1 day', timezone, recurrence, due_at + interval '1 day'
+       from reminders where id = $1`,
+      [body.id],
+    );
+    return body.id as string;
+  }
+
+  it('tirar a recorrência de uma ocorrência já enviada encerra a série: a próxima pendente some', async () => {
+    const id = await sentWithNext();
+    const res = await call(ana, 'PATCH', `/reminders/${id}`, { recurrence: null });
+    expect(res.statusCode).toBe(200);
+    expect((await db.adminPool.query("select 1 from reminders where status = 'pending'")).rowCount).toBe(0);
+  });
+
+  it('trocar a recorrência de uma ocorrência já enviada vale para a próxima da série', async () => {
+    const id = await sentWithNext();
+    await call(ana, 'PATCH', `/reminders/${id}`, { recurrence: { freq: 'weekly' } });
+    const next = await db.adminPool.query("select recurrence from reminders where status = 'pending'");
+    expect(next.rows).toHaveLength(1);
+    expect(next.rows[0].recurrence.freq).toBe('weekly');
+  });
+
+  it('enviado, adiado e concluído: a série fica com uma única próxima ocorrência pendente', async () => {
+    const { body } = await create(ana, { recurrence: { freq: 'daily' } });
+    // O worker enviou: a linha vira sent e a de amanhã já existe como pending.
+    await db.adminPool.query("update reminders set status = 'sent', sent_at = now() where id = $1", [body.id]);
+    await db.adminPool.query(
+      `insert into reminders (user_id, series_id, title_enc, note_enc, due_at, timezone, recurrence, notify_at)
+       select user_id, series_id, title_enc, note_enc, due_at + interval '1 day', timezone, recurrence, due_at + interval '1 day'
+       from reminders where id = $1`,
+      [body.id],
+    );
+    expect((await call(ana, 'POST', `/reminders/${body.id}/snooze`, { minutes: 10 })).statusCode).toBe(200);
+    expect((await call(ana, 'POST', `/reminders/${body.id}/complete`)).statusCode).toBe(200);
+  
+    const pending = await db.adminPool.query("select 1 from reminders where status = 'pending'");
+    expect(pending.rowCount).toBe(1);
+  });
+});
+
 describe('alterar, adiar e apagar', () => {
   it('PATCH altera título, limpa a nota com null e mantém o resto', async () => {
     const { body } = await create(ana, { note: 'antiga' });

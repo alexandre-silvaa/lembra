@@ -149,6 +149,8 @@ describe('eventos nas rotas', () => {
     const refresh = (c: typeof old) =>
       app.inject({ method: 'POST', url: '/auth/refresh', cookies: c, headers: { 'x-csrf-token': c.csrf } });
     expect((await refresh(old)).statusCode).toBe(200);
+    // Fora da janela de tolerância a repetição é roubo.
+    await db.adminPool.query("update refresh_tokens set revoked_at = now() - interval '5 minutes' where replaced_by is not null");
     expect((await refresh(old)).statusCode).toBe(401);
     expect((await events()).filter((e) => e.event === 'refresh_reuse_detected')).toMatchObject([
       { user_id: reg.json().id },

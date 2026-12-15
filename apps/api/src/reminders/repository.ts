@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import { decryptField, encryptField, unwrapKey } from '../crypto/field.js';
 import { withUser } from '../db/pool.js';
 import { nextOccurrenceAfter, type Recurrence } from './recurrence.js';
+import { continueSeries } from './series.js';
 import { encodeCursor, type Cursor } from './schemas.js';
 
 export type ReminderStatus = 'pending' | 'sent' | 'done' | 'failed' | 'cancelled';
@@ -192,6 +193,28 @@ export async function updateReminder(
         reschedule ? null : row.failure_reason,
       ],
     );
+
+    // A recorrência é da série, não da linha: editar uma ocorrência já enviada tem que valer para a
+    // próxima pendente, senão "não repetir" continuaria disparando.
+    if (patch.recurrence !== undefined) {
+      if (!freq) {
+        await client.query("delete from reminders where series_id = $1 and id <> $2 and status = 'pending'", [
+          row.series_id,
+          id,
+        ]);
+      } else {
+        const siblings = await client.query<{ id: string; due_at: Date }>(
+          "select id, due_at from reminders where series_id = $1 and id <> $2 and status = 'pending' for update",
+          [row.series_id, id],
+        );
+        for (const sibling of siblings.rows) {
+          await client.query('update reminders set recurrence = $2::jsonb, updated_at = now() where id = $1', [
+            sibling.id,
+            JSON.stringify(anchored(freq, sibling.due_at, timezone)),
+          ]);
+        }
+      }
+    }
     return toDto(r.rows[0]!, key);
   });
 }
@@ -219,11 +242,7 @@ export async function completeReminder(
     // Concluir antes da hora não pode encerrar a série: o worker só cria a próxima ao enviar.
     if (row.status === 'pending' && row.recurrence) {
       const next = nextOccurrenceAfter(row.due_at, row.timezone, row.recurrence, now);
-      await client.query(
-        `insert into reminders (user_id, series_id, title_enc, note_enc, due_at, timezone, recurrence, notify_at)
-         values ($1, $2, $3, $4, $5, $6, $7::jsonb, $5)`,
-        [userId, row.series_id, row.title_enc, row.note_enc, next, row.timezone, JSON.stringify(row.recurrence)],
-      );
+      await continueSeries(client, { ...row, user_id: userId }, next);
     }
     const r = await client.query<Row>(
       `update reminders set status = 'done', updated_at = now() where id = $1 returning ${COLUMNS}`,

@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import type { Config } from '../config.js';
+import { withUser } from '../db/pool.js';
 import { validationFailed } from '../http.js';
 import type { AuditFn } from '../security/audit.js';
 import { issueSession, InvalidRefreshError, revokeFamilyByToken, rotateRefresh } from './sessions.js';
@@ -15,6 +16,8 @@ import {
   registerUser,
   WeakPasswordError,
 } from './users.js';
+
+const logoutBody = z.object({ endpoint: z.string().min(1).max(2048).optional() }).strict();
 
 // O limite de tamanho evita gastar CPU e memória do argon2 com senhas gigantes.
 const MAX_PASSWORD_LENGTH = 256;
@@ -135,7 +138,16 @@ export const authRoutes: FastifyPluginAsync<{ config: Config; pool: Pool; audit:
     },
     async (request, reply) => {
       const token = request.cookies.refresh;
-      if (token) await revokeFamilyByToken(pool, token);
+      const body = logoutBody.safeParse(request.body ?? {});
+      if (!body.success) return validationFailed(reply, body.error);
+      const owner = token ? await revokeFamilyByToken(pool, token) : undefined;
+      // Aparelho compartilhado: sem isso os lembretes do usuário que saiu continuariam aparecendo ali.
+      // O dono vem do refresh (o access pode ter vencido) e a RLS impede apagar o de outra pessoa.
+      if (owner && body.data.endpoint) {
+        await withUser(pool, owner, (client) =>
+          client.query('delete from push_subscriptions where endpoint = $1', [body.data.endpoint]),
+        );
+      }
       app.clearSessionCookies(reply);
       await audit({ event: 'logout', userId: request.userId || undefined, ip: request.ip });
       return reply.code(204).send();

@@ -4,6 +4,7 @@ import { decryptField, unwrapKey } from '../crypto/field.js';
 import { withTx } from '../db/pool.js';
 import type { PushPayload, PushResult, PushSender } from '../push/sender.js';
 import { nextOccurrenceAfter, type Recurrence } from '../reminders/recurrence.js';
+import { continueSeries } from '../reminders/series.js';
 
 export const DEFAULT_BATCH_SIZE = 50;
 export const DEFAULT_MAX_ATTEMPTS = 6;
@@ -49,6 +50,8 @@ class ReminderError extends Error {
   constructor(
     readonly reminderId: string,
     cause: unknown,
+    /** Algum aparelho já tinha recebido o push quando o erro aconteceu (a transação foi desfeita). */
+    readonly afterSend = false,
   ) {
     super('Falha ao processar lembrete.', { cause });
   }
@@ -71,6 +74,7 @@ export async function processDueReminders(deps: ProcessDeps): Promise<ProcessRes
     } catch (err) {
       if (!(err instanceof ReminderError)) throw err;
       skip.push(err.reminderId);
+      if (err.afterSend) await countPostSendFailure(deps, err.reminderId, maxAttempts);
       deps.log?.error(
         { reminderId: err.reminderId, reason: err.cause instanceof Error ? err.cause.name : 'desconhecido' },
         'falha ao processar o lembrete; ele volta no próximo ciclo',
@@ -83,8 +87,40 @@ export async function processDueReminders(deps: ProcessDeps): Promise<ProcessRes
   return totals;
 }
 
+/**
+ * O envio já aconteceu mas o banco recusou o resultado, e a transação foi desfeita. Sem isso o lembrete
+ * voltaria a cada ciclo e seria reenviado sem parar: conta a tentativa (com recuo) e, esgotadas, falha.
+ */
+async function countPostSendFailure(deps: ProcessDeps, id: string, maxAttempts: number): Promise<void> {
+  try {
+    await deps.pool.query(
+      `update reminders set
+         attempts = attempts + 1,
+         status = case when attempts + 1 >= $2 then 'failed' else status end,
+         failure_reason = case when attempts + 1 >= $2 then 'post_send_error' else failure_reason end,
+         notify_at = $3::timestamptz + least(make_interval(secs => $4 * power(2, attempts)), make_interval(secs => $5)),
+         updated_at = $3
+       where id = $1 and status = 'pending'`,
+      [id, maxAttempts, deps.now(), BACKOFF_BASE_MS / 1000, BACKOFF_CAP_MS / 1000],
+    );
+  } catch (err) {
+    deps.log?.error({ reminderId: id, reason: err instanceof Error ? err.name : 'desconhecido' }, 'não foi possível contar a falha pós-envio');
+  }
+}
+
 async function processOne(deps: ProcessDeps, maxAttempts: number, skip: string[]): Promise<Outcome | null> {
   const now = deps.now();
+  let delivered = false;
+  const tracked: ProcessDeps = {
+    ...deps,
+    sender: {
+      send: async (sub, payload) => {
+        const result = await deps.sender.send(sub, payload);
+        if (result === 'ok') delivered = true;
+        return result;
+      },
+    },
+  };
   return withTx(deps.pool, async (client) => {
     const found = await client.query<DueRow>(
       `select id, user_id, series_id, title_enc, note_enc, due_at, timezone, recurrence, attempts
@@ -98,11 +134,11 @@ async function processOne(deps: ProcessDeps, maxAttempts: number, skip: string[]
     const row = found.rows[0];
     if (!row) return null;
     try {
-      const outcome = await deliver(client, deps, maxAttempts, row, now);
+      const outcome = await deliver(client, tracked, maxAttempts, row, now);
       deps.log?.info({ reminderId: row.id, outcome }, 'lembrete processado');
       return outcome;
     } catch (err) {
-      throw new ReminderError(row.id, err);
+      throw new ReminderError(row.id, err, delivered);
     }
   });
 }
@@ -121,7 +157,7 @@ async function deliver(
       `update reminders set status = 'failed', failure_reason = $2, attempts = $3, updated_at = $4 where id = $1`,
       [row.id, reason, attempts, now],
     );
-    await continueSeries(client, row, next);
+    if (next && row.recurrence) await continueSeries(client, row, next);
     return 'failed';
   };
 
@@ -182,7 +218,7 @@ async function deliver(
 
   if (anyOk) {
     await client.query(`update reminders set status = 'sent', sent_at = $2, updated_at = $2 where id = $1`, [row.id, now]);
-    await continueSeries(client, row, next);
+    if (next && row.recurrence) await continueSeries(client, row, next);
     return 'sent';
   }
   if (alive === 0) return fail('no_subscription', next);
@@ -198,15 +234,4 @@ async function deliver(
     now,
   ]);
   return 'retried';
-}
-
-/** Cria a próxima ocorrência da série, a menos que ela já tenha uma pendente. */
-async function continueSeries(client: PoolClient, row: DueRow, next: Date | null): Promise<void> {
-  if (!next || !row.recurrence) return;
-  await client.query(
-    `insert into reminders (user_id, series_id, title_enc, note_enc, due_at, timezone, recurrence, notify_at)
-     select $1::uuid, $2::uuid, $3::bytea, $4::bytea, $5::timestamptz, $6::text, $7::jsonb, $5::timestamptz
-     where not exists (select 1 from reminders where series_id = $2::uuid and status = 'pending')`,
-    [row.user_id, row.series_id, row.title_enc, row.note_enc, next, row.timezone, JSON.stringify(row.recurrence)],
-  );
 }

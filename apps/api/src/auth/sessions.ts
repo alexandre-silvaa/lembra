@@ -5,6 +5,8 @@ import { withTx } from '../db/pool.js';
 
 export const ACCESS_TTL_MINUTES = 15;
 export const REFRESH_TTL_DAYS = 30;
+/** Tolerância a pedidos de refresh simultâneos (duas abas) ou repetidos por resposta perdida. */
+export const REFRESH_REUSE_GRACE_MS = 20_000;
 
 export type SessionConfig = { jwtSecret: string };
 export type SessionTokens = { access: string; refresh: string; csrf: string };
@@ -88,6 +90,7 @@ type RefreshRow = {
   family_id: string;
   expires_at: Date;
   revoked_at: Date | null;
+  replaced_by: string | null;
 };
 
 /**
@@ -104,7 +107,7 @@ export async function rotateRefresh(
 
   const outcome = await withTx<Outcome>(pool, async (client) => {
     const found = await client.query<RefreshRow>(
-      `select id, user_id, family_id, expires_at, revoked_at
+      `select id, user_id, family_id, expires_at, revoked_at, replaced_by
        from refresh_tokens where token_hash = $1 for update`,
       [sha256(token)],
     );
@@ -112,6 +115,18 @@ export async function rotateRefresh(
     if (!row) return { error: new InvalidRefreshError(false) };
 
     if (row.revoked_at) {
+      // Troca repetida logo depois da primeira, com o sucessor ainda sem uso: não é roubo, é corrida
+      // entre abas ou resposta perdida. Emite outro refresh na mesma família em vez de derrubá-la.
+      if (row.replaced_by && now.getTime() - row.revoked_at.getTime() <= REFRESH_REUSE_GRACE_MS) {
+        const successor = await client.query<{ revoked_at: Date | null }>(
+          'select revoked_at from refresh_tokens where id = $1 for update',
+          [row.replaced_by],
+        );
+        if (successor.rows[0] && successor.rows[0].revoked_at === null) {
+          const sibling = await insertRefresh(client, row.user_id, row.family_id, now);
+          return { userId: row.user_id, refresh: sibling.refresh };
+        }
+      }
       await client.query(
         'update refresh_tokens set revoked_at = $2 where family_id = $1 and revoked_at is null',
         [row.family_id, now],
@@ -142,12 +157,19 @@ export async function rotateRefresh(
   };
 }
 
-/** Logout: revoga a família do refresh token. Token desconhecido não é erro. */
-export async function revokeFamilyByToken(pool: Pool, token: string): Promise<void> {
+/**
+ * Logout: revoga a família do refresh token. Token desconhecido não é erro. Devolve o dono do token
+ * (mesmo já revogado), para o logout poder desassociar o aparelho dele.
+ */
+export async function revokeFamilyByToken(pool: Pool, token: string): Promise<string | undefined> {
+  const owner = await pool.query<{ user_id: string }>('select user_id from refresh_tokens where token_hash = $1', [
+    sha256(token),
+  ]);
   await pool.query(
     `update refresh_tokens set revoked_at = now()
      where revoked_at is null
        and family_id = (select family_id from refresh_tokens where token_hash = $1)`,
     [sha256(token)],
   );
+  return owner.rows[0]?.user_id;
 }

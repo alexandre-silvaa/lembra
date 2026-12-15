@@ -187,6 +187,13 @@ describe('POST /auth/refresh e /auth/logout', () => {
     expect(cookieValue(renewed, 'refresh')).not.toBe(cookieValue(reg, 'refresh'));
     expect((await withSession(renewed, 'GET', '/me')).statusCode).toBe(200);
 
+    // Repetida logo em seguida (duas abas): a sessão sobrevive.
+    const twin = await withSession(reg, 'POST', '/auth/refresh', cookieValue(reg, 'csrf'));
+    expect(twin.statusCode).toBe(200);
+    expect((await withSession(renewed, 'POST', '/auth/refresh', cookieValue(renewed, 'csrf'))).statusCode).toBe(200);
+
+    // Fora da janela de tolerância, o mesmo reaproveitamento é roubo e derruba a família.
+    await db.adminPool.query("update refresh_tokens set revoked_at = now() - interval '5 minutes' where replaced_by is not null");
     const reused = await withSession(reg, 'POST', '/auth/refresh', cookieValue(reg, 'csrf'));
     expect(reused.statusCode).toBe(401);
 
@@ -213,6 +220,69 @@ describe('POST /auth/refresh e /auth/logout', () => {
     }
     const again = await withSession(reg, 'POST', '/auth/refresh', cookieValue(reg, 'csrf'));
     expect(again.statusCode).toBe(401);
+  });
+
+  it('logout com o endpoint do aparelho desassocia esse aparelho, e só ele, do usuário que sai', async () => {
+    const ana = await register();
+    const outra = await app.inject({
+      method: 'POST',
+      url: '/auth/register',
+      payload: { email: 'outra@exemplo.com', password: 'senha-bem-longa-1', timezone: 'UTC' },
+    });
+    const sub = (userId: string, endpoint: string) =>
+      db.adminPool.query(
+        "insert into push_subscriptions (user_id, endpoint, p256dh, auth) values ($1, $2, 'k', 'a')",
+        [userId, endpoint],
+      );
+    const anaId = ana.json().id as string;
+    await sub(anaId, 'https://fcm.googleapis.com/fcm/send/ana-notebook');
+    await sub(anaId, 'https://fcm.googleapis.com/fcm/send/ana-celular');
+    await sub(outra.json().id as string, 'https://fcm.googleapis.com/fcm/send/da-outra');
+
+    const out = await app.inject({
+      method: 'POST',
+      url: '/auth/logout',
+      payload: { endpoint: 'https://fcm.googleapis.com/fcm/send/da-outra' },
+      cookies: { refresh: cookieValue(ana, 'refresh'), csrf: cookieValue(ana, 'csrf') },
+      headers: { 'x-csrf-token': cookieValue(ana, 'csrf') },
+    });
+    expect(out.statusCode).toBe(204);
+    // O endpoint de outra pessoa não é apagado por quem faz logout.
+    expect((await db.adminPool.query('select 1 from push_subscriptions')).rowCount).toBe(3);
+
+    const own = await app.inject({
+      method: 'POST',
+      url: '/auth/logout',
+      payload: { endpoint: 'https://fcm.googleapis.com/fcm/send/ana-notebook' },
+      cookies: { refresh: cookieValue(ana, 'refresh'), csrf: cookieValue(ana, 'csrf') },
+      headers: { 'x-csrf-token': cookieValue(ana, 'csrf') },
+    });
+    // Repetir o logout (resposta perdida) ainda desassocia o aparelho próprio: o dono vem do refresh.
+    expect(own.statusCode).toBe(204);
+    const left = await db.adminPool.query('select endpoint from push_subscriptions order by endpoint');
+    expect(left.rows.map((r) => r.endpoint)).toEqual([
+      'https://fcm.googleapis.com/fcm/send/ana-celular',
+      'https://fcm.googleapis.com/fcm/send/da-outra',
+    ]);
+  });
+
+  it('logout informa o endpoint e a assinatura do aparelho some', async () => {
+    const reg = await register();
+    const userId = reg.json().id as string;
+    await db.adminPool.query(
+      "insert into push_subscriptions (user_id, endpoint, p256dh, auth) values ($1, 'https://fcm.googleapis.com/fcm/send/ana-notebook', 'k', 'a'), ($1, 'https://fcm.googleapis.com/fcm/send/ana-celular', 'k', 'a')",
+      [userId],
+    );
+    const out = await app.inject({
+      method: 'POST',
+      url: '/auth/logout',
+      payload: { endpoint: 'https://fcm.googleapis.com/fcm/send/ana-notebook' },
+      cookies: { refresh: cookieValue(reg, 'refresh'), csrf: cookieValue(reg, 'csrf') },
+      headers: { 'x-csrf-token': cookieValue(reg, 'csrf') },
+    });
+    expect(out.statusCode).toBe(204);
+    const left = await db.adminPool.query('select endpoint from push_subscriptions');
+    expect(left.rows.map((r) => r.endpoint)).toEqual(['https://fcm.googleapis.com/fcm/send/ana-celular']);
   });
 
   it('logout funciona mesmo com o token de acesso já expirado (só o CSRF é exigido)', async () => {
