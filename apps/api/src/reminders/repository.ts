@@ -2,7 +2,7 @@ import { DateTime } from 'luxon';
 import type { Pool, PoolClient } from 'pg';
 import { decryptField, encryptField, unwrapKey } from '../crypto/field.js';
 import { withUser } from '../db/pool.js';
-import { nextOccurrence, type Recurrence } from './recurrence.js';
+import { nextOccurrenceAfter, type Recurrence } from './recurrence.js';
 import { encodeCursor, type Cursor } from './schemas.js';
 
 export type ReminderStatus = 'pending' | 'sent' | 'done' | 'failed' | 'cancelled';
@@ -39,7 +39,6 @@ const COLUMNS =
 
 const PENDING_SCOPE = ['pending', 'sent'];
 const HISTORY_SCOPE = ['done', 'failed', 'cancelled'];
-const MAX_CATCH_UP_STEPS = 5000;
 
 async function userDataKey(client: PoolClient, masterKey: Buffer, userId: string): Promise<Buffer> {
   const r = await client.query<{ data_key_enc: Buffer }>('select data_key_enc from users where id = $1', [userId]);
@@ -204,15 +203,6 @@ export async function deleteReminder(ctx: RepoContext, userId: string, id: strin
   });
 }
 
-/** Próxima ocorrência estritamente depois de `now`: não acumula atrasos de uma série esquecida. */
-function nextAfter(row: Row, recurrence: Recurrence, now: Date): Date {
-  let due = nextOccurrence(row.due_at, row.timezone, recurrence);
-  for (let i = 0; due <= now && i < MAX_CATCH_UP_STEPS; i++) {
-    due = nextOccurrence(due, row.timezone, recurrence);
-  }
-  return due;
-}
-
 export async function completeReminder(
   ctx: RepoContext,
   userId: string,
@@ -228,7 +218,7 @@ export async function completeReminder(
 
     // Concluir antes da hora não pode encerrar a série: o worker só cria a próxima ao enviar.
     if (row.status === 'pending' && row.recurrence) {
-      const next = nextAfter(row, row.recurrence, now);
+      const next = nextOccurrenceAfter(row.due_at, row.timezone, row.recurrence, now);
       await client.query(
         `insert into reminders (user_id, series_id, title_enc, note_enc, due_at, timezone, recurrence, notify_at)
          values ($1, $2, $3, $4, $5, $6, $7::jsonb, $5)`,

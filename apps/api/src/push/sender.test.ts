@@ -77,6 +77,7 @@ describe('createWebPushSender', () => {
       vapidDetails: { subject: vapid.subject, publicKey: 'pub', privateKey: 'priv' },
       urgency: 'high',
       TTL: 3600,
+      timeout: 10_000,
     });
   });
 

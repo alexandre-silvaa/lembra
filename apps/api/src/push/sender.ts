@@ -21,6 +21,7 @@ type SendOptions = {
   vapidDetails: { subject: string; publicKey: string; privateKey: string };
   urgency: 'high';
   TTL: number;
+  timeout: number;
 };
 
 /** Parte da biblioteca `web-push` que usamos; injetável para simular o serviço de push nos testes. */
@@ -33,6 +34,8 @@ export type WebPushClient = {
 };
 
 const ONE_HOUR_SECONDS = 3600;
+// O envio acontece dentro de uma transação do banco: uma chamada lenta não pode segurar a conexão.
+const REQUEST_TIMEOUT_MS = 10_000;
 
 /**
  * 404 e 410 dizem que a assinatura morreu (o usuário desinstalou ou revogou): `gone`.
@@ -50,6 +53,7 @@ export function createWebPushSender(vapid: Config['vapid'], client: WebPushClien
             vapidDetails: { subject: vapid.subject, publicKey: vapid.publicKey, privateKey: vapid.privateKey },
             urgency: 'high',
             TTL: ONE_HOUR_SECONDS,
+            timeout: REQUEST_TIMEOUT_MS,
           },
         );
         return 'ok';

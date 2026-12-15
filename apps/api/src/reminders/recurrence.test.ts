@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextOccurrence, recurrenceSchema } from './recurrence.js';
+import { nextOccurrence, nextOccurrenceAfter, recurrenceSchema } from './recurrence.js';
 
 const utc = (iso: string) => new Date(iso);
 const iso = (d: Date) => d.toISOString();
@@ -61,6 +61,31 @@ describe('nextOccurrence', () => {
 
   it('fuso desconhecido lança erro', () => {
     expect(() => nextOccurrence(utc('2026-01-01T00:00:00Z'), 'Marte/Olimpo', { freq: 'daily' })).toThrow();
+  });
+});
+
+describe('nextOccurrenceAfter', () => {
+  it('pula as ocorrências já vencidas e devolve a primeira depois de "after"', () => {
+    const now = utc('2026-12-14T12:00:00Z');
+    const next = nextOccurrenceAfter(utc('2026-12-09T09:30:00Z'), 'UTC', { freq: 'daily' }, now);
+    expect(iso(next)).toBe('2026-12-15T09:30:00.000Z');
+  });
+
+  it('é estritamente depois de "after": uma ocorrência exatamente em "after" não vale', () => {
+    const next = nextOccurrenceAfter(utc('2026-12-13T09:30:00Z'), 'UTC', { freq: 'daily' }, utc('2026-12-14T09:30:00Z'));
+    expect(iso(next)).toBe('2026-12-15T09:30:00.000Z');
+  });
+
+  it('sem atraso, equivale a nextOccurrence', () => {
+    const prev = utc('2026-12-14T09:30:00Z');
+    const next = nextOccurrenceAfter(prev, 'America/Sao_Paulo', { freq: 'weekly' }, utc('2026-12-14T09:00:00Z'));
+    expect(iso(next)).toBe(iso(nextOccurrence(prev, 'America/Sao_Paulo', { freq: 'weekly' })));
+  });
+
+  it('mensal atrasado preserva o dia fixado (31) ao alcançar o presente', () => {
+    const rec = { freq: 'monthly', anchorDay: 31 } as const;
+    const next = nextOccurrenceAfter(utc('2026-01-31T10:00:00Z'), 'UTC', rec, utc('2026-04-10T00:00:00Z'));
+    expect(iso(next)).toBe('2026-04-30T10:00:00.000Z');
   });
 });
 

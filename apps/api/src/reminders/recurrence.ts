@@ -48,3 +48,22 @@ export function nextOccurrence(previousDue: Date, timezone: string, recurrence: 
   }
   return next.toJSDate();
 }
+
+const MAX_CATCH_UP_STEPS = 5000;
+
+/**
+ * Primeira ocorrência estritamente depois de `after`: não acumula atrasos de uma série esquecida,
+ * mantendo o dia e o horário fixados (anchorDay, anchorTime) ao alcançar o presente.
+ */
+export function nextOccurrenceAfter(
+  previousDue: Date,
+  timezone: string,
+  recurrence: Recurrence,
+  after: Date,
+): Date {
+  let due = nextOccurrence(previousDue, timezone, recurrence);
+  for (let i = 0; due <= after && i < MAX_CATCH_UP_STEPS; i++) {
+    due = nextOccurrence(due, timezone, recurrence);
+  }
+  return due;
+}
