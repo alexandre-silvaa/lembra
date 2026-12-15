@@ -1,0 +1,102 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/gabarito';
+@import '@fontsource-variable/instrument-sans';
+
+/* Única fonte da verdade do visual (manual, seção 11). Conceito: o nó no lenço.
+   Escuro: ajustado para contraste AA (a tarefa 11 trava isso em teste). */
+:root {
+  color-scheme: light dark;
+  --lembra-primary: #1e2a78;
+  --lembra-primary-hover: #17205c;
+  --lembra-on-primary: #ffffff;
+  --lembra-background: #f4f5f9;
+  --lembra-surface: #ffffff;
+  --lembra-text: #171a2e;
+  --lembra-text-muted: #5b6078;
+  --lembra-border: #d5d8e6;
+  --lembra-accent: #f2a900;
+  --lembra-on-accent: #171a2e;
+  --lembra-success: #1f7a4d;
+  --lembra-error: #c62e4a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --lembra-primary: #8fa0ff;
+    --lembra-primary-hover: #a8b5ff;
+    --lembra-on-primary: #0e1230;
+    --lembra-background: #0e1230;
+    --lembra-surface: #171c42;
+    --lembra-text: #eceef8;
+    --lembra-text-muted: #a3a8c7;
+    --lembra-border: #2b3163;
+    --lembra-accent: #f2a900;
+    --lembra-on-accent: #171a2e;
+    --lembra-success: #4cc38a;
+    --lembra-error: #ff7a90;
+  }
+}
+
+@theme {
+  --color-primary: var(--lembra-primary);
+  --color-primary-hover: var(--lembra-primary-hover);
+  --color-on-primary: var(--lembra-on-primary);
+  --color-background: var(--lembra-background);
+  --color-surface: var(--lembra-surface);
+  --color-text: var(--lembra-text);
+  --color-text-muted: var(--lembra-text-muted);
+  --color-border: var(--lembra-border);
+  --color-accent: var(--lembra-accent);
+  --color-on-accent: var(--lembra-on-accent);
+  --color-success: var(--lembra-success);
+  --color-error: var(--lembra-error);
+
+  --font-display: 'Gabarito Variable', system-ui, sans-serif;
+  --font-sans: 'Instrument Sans Variable', system-ui, sans-serif;
+
+  /* Escala: 14, 16, 20, 28 e 56 px */
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-xl: 1.25rem;
+  --text-3xl: 1.75rem;
+  --text-hero: 3.5rem;
+
+  --radius-control: 0.75rem;
+  --spacing-thread: 1.5rem; /* o fio fica a 24 px da borda */
+}
+
+@layer base {
+  html {
+    background: var(--color-background);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  /* Horários: numerais tabulares e Gabarito */
+  .time {
+    font-family: var(--font-display);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

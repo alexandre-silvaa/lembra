@@ -11,12 +11,13 @@
   },
   "scripts": {
     "lint": "eslint .",
-    "typecheck": "npm run typecheck -w apps/api",
-    "test": "npm test -w apps/api",
+    "typecheck": "npm run typecheck -w apps/api && npm run typecheck -w apps/web",
+    "test": "npm test -w apps/api && npm test -w apps/web",
     "test:docker": "docker compose -f docker-compose.dev.yml run --rm test",
-    "verify": "npm run lint && npm run typecheck && npm test",
-    "build": "npm run build -w apps/api",
-    "docker:build": "docker build -t lembra-api -f apps/api/Dockerfile ."
+    "verify": "npm run lint && npm run typecheck && npm test && npm run lint:web",
+    "build": "npm run build -w apps/api && npm run build -w apps/web",
+    "docker:build": "docker build -t lembra-api -f apps/api/Dockerfile .",
+    "lint:web": "npm run lint -w apps/web"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
