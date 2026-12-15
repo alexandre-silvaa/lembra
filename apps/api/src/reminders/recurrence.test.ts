@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { nextOccurrence, recurrenceSchema } from './recurrence.js';
+
+const utc = (iso: string) => new Date(iso);
+const iso = (d: Date) => d.toISOString();
+
+describe('nextOccurrence', () => {
+  it('diária: mantém o horário local depois que o relógio adianta', () => {
+    // 08:00 em Nova York (EST) em 07/03/2026 -> 08:00 (EDT) em 08/03/2026
+    const next = nextOccurrence(utc('2026-03-07T13:00:00Z'), 'America/New_York', { freq: 'daily' });
+    expect(iso(next)).toBe('2026-03-08T12:00:00.000Z');
+  });
+
+  it('horário inexistente (02:30 no dia em que adianta) vai para o próximo instante válido', () => {
+    const next = nextOccurrence(utc('2026-03-07T07:30:00Z'), 'America/New_York', { freq: 'daily' });
+    expect(iso(next)).toBe('2026-03-08T07:30:00.000Z'); // 03:30 EDT
+  });
+
+  it('com anchorTime a série volta às 02:30 locais no dia seguinte ao horário inexistente', () => {
+    const next = nextOccurrence(utc('2026-03-08T07:30:00Z'), 'America/New_York', {
+      freq: 'daily',
+      anchorTime: '02:30',
+    });
+    expect(iso(next)).toBe('2026-03-09T06:30:00.000Z'); // 02:30 EDT
+  });
+
+  it('semanal: soma 7 dias locais, mesmo atravessando a mudança de horário', () => {
+    const next = nextOccurrence(utc('2026-03-04T13:00:00Z'), 'America/New_York', { freq: 'weekly' });
+    expect(iso(next)).toBe('2026-03-11T12:00:00.000Z');
+  });
+
+  it('mensal dia 31: 31/jan -> 28/fev -> 31/mar (usa anchorDay)', () => {
+    const rec = { freq: 'monthly', anchorDay: 31 } as const;
+    const fev = nextOccurrence(utc('2026-01-31T13:00:00Z'), 'America/Sao_Paulo', rec);
+    expect(iso(fev)).toBe('2026-02-28T13:00:00.000Z');
+    expect(iso(nextOccurrence(fev, 'America/Sao_Paulo', rec))).toBe('2026-03-31T13:00:00.000Z');
+  });
+
+  it('mensal dia 29: fevereiro de ano comum vai ao dia 28 e o bissexto ao dia 29', () => {
+    const rec = { freq: 'monthly', anchorDay: 29 } as const;
+    expect(iso(nextOccurrence(utc('2027-01-29T10:00:00Z'), 'UTC', rec))).toBe('2027-02-28T10:00:00.000Z');
+    expect(iso(nextOccurrence(utc('2028-01-29T10:00:00Z'), 'UTC', rec))).toBe('2028-02-29T10:00:00.000Z');
+  });
+
+  it('mensal: dezembro passa para janeiro do ano seguinte', () => {
+    const next = nextOccurrence(utc('2026-12-15T09:00:00Z'), 'UTC', { freq: 'monthly' });
+    expect(iso(next)).toBe('2027-01-15T09:00:00.000Z');
+  });
+
+  it('a próxima ocorrência é sempre posterior à anterior', () => {
+    const zones = ['UTC', 'America/New_York', 'America/Sao_Paulo', 'Asia/Kolkata'];
+    let current = utc('2026-01-31T23:30:00Z');
+    for (const zone of zones) {
+      for (const freq of ['daily', 'weekly', 'monthly'] as const) {
+        const next = nextOccurrence(current, zone, { freq });
+        expect(next.getTime()).toBeGreaterThan(current.getTime());
+        current = next;
+      }
+    }
+  });
+
+  it('fuso desconhecido lança erro', () => {
+    expect(() => nextOccurrence(utc('2026-01-01T00:00:00Z'), 'Marte/Olimpo', { freq: 'daily' })).toThrow();
+  });
+});
+
+describe('recurrenceSchema', () => {
+  it('aceita diária, semanal e mensal', () => {
+    for (const freq of ['daily', 'weekly', 'monthly']) {
+      expect(recurrenceSchema.safeParse({ freq }).success).toBe(true);
+    }
+  });
+
+  it('rejeita frequência desconhecida', () => {
+    expect(recurrenceSchema.safeParse({ freq: 'hourly' }).success).toBe(false);
+  });
+
+  it('rejeita anchorDay fora de 1..31 e anchorTime fora do formato HH:mm', () => {
+    expect(recurrenceSchema.safeParse({ freq: 'monthly', anchorDay: 0 }).success).toBe(false);
+    expect(recurrenceSchema.safeParse({ freq: 'monthly', anchorDay: 32 }).success).toBe(false);
+    expect(recurrenceSchema.safeParse({ freq: 'daily', anchorTime: '25:00' }).success).toBe(false);
+    expect(recurrenceSchema.safeParse({ freq: 'daily', anchorTime: '8:00' }).success).toBe(false);
+    expect(recurrenceSchema.safeParse({ freq: 'daily', anchorTime: '08:00' }).success).toBe(true);
+  });
+});
