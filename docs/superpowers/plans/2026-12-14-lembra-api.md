@@ -42,7 +42,7 @@ Entradas e falhas que o design implica e nenhuma tarefa de comportamento princip
 
 ---
 
-### Tarefa 1: Monorepo, API mínima e CI
+### Task 1: Monorepo, API mínima e CI
 
 **Files:**
 - Create: `package.json` (workspaces `apps/*`), `tsconfig.base.json`, `eslint.config.js`, `.gitignore`, `.env.example`, `docker-compose.dev.yml`, `.github/workflows/ci.yml`
@@ -100,7 +100,7 @@ git commit -m "chore: cria monorepo, API mínima, configuração validada e CI"
 
 ---
 
-### Tarefa 2: Banco, migrações e RLS
+### Task 2: Banco, migrações e RLS
 
 **Files:**
 - Create: `apps/api/migrations/` (SQL via `node-pg-migrate`), `apps/api/src/db/pool.ts`, `apps/api/src/db/test-db.ts`
@@ -154,7 +154,7 @@ git commit -m "feat: adiciona esquema do banco com RLS por usuário e papéis ap
 
 ---
 
-### Tarefa 3: Criptografia de campos
+### Task 3: Criptografia de campos
 
 **Files:**
 - Create: `apps/api/src/crypto/field.ts`
@@ -213,7 +213,7 @@ git commit -m "feat: adiciona criptografia de campos AES-256-GCM com chave envel
 
 ---
 
-### Tarefa 4: Usuários, senha e bloqueio por tentativas
+### Task 4: Usuários, senha e bloqueio por tentativas
 
 **Files:**
 - Create: `apps/api/src/auth/passwords.ts`, `apps/api/src/auth/users.ts`
@@ -277,7 +277,7 @@ git commit -m "feat: adiciona cadastro e autenticação com argon2id e bloqueio 
 
 ---
 
-### Tarefa 5: Sessão, CSRF e rotas de autenticação
+### Task 5: Sessão, CSRF e rotas de autenticação
 
 **Files:**
 - Create: `apps/api/src/auth/sessions.ts`, `apps/api/src/auth/plugin.ts`, `apps/api/src/auth/routes.ts`
@@ -336,7 +336,7 @@ git commit -m "feat: adiciona sessão por cookies, rotação de refresh e prote�
 
 ---
 
-### Tarefa 6: Limite de requisições
+### Task 6: Limite de requisições
 
 **Files:**
 - Create: `apps/api/src/security/rate-limit.ts`, `apps/api/src/security/rate-limit-plugin.ts`
@@ -385,7 +385,7 @@ git commit -m "feat: adiciona limite de requisições por IP e usuário com jane
 
 ---
 
-### Tarefa 7: Recorrência e fuso horário
+### Task 7: Recorrência e fuso horário
 
 **Files:**
 - Create: `apps/api/src/reminders/recurrence.ts`
@@ -431,7 +431,7 @@ git commit -m "feat: adiciona cálculo de recorrência com fuso horário e horá
 
 ---
 
-### Tarefa 8: Lembretes (CRUD cifrado e isolado)
+### Task 8: Lembretes (CRUD cifrado e isolado)
 
 **Files:**
 - Create: `apps/api/src/reminders/repository.ts`, `apps/api/src/reminders/routes.ts`, `apps/api/src/reminders/schemas.ts`
@@ -482,7 +482,7 @@ git commit -m "feat: adiciona lembretes com campos cifrados e isolamento por usu
 
 ---
 
-### Tarefa 9: Assinaturas de push
+### Task 9: Assinaturas de push
 
 **Files:**
 - Create: `apps/api/src/push/routes.ts`, `apps/api/src/push/sender.ts`
@@ -525,7 +525,7 @@ git commit -m "feat: adiciona assinaturas de push e o envio por Web Push"
 
 ---
 
-### Tarefa 10: Worker de disparo
+### Task 10: Worker de disparo
 
 **Files:**
 - Create: `apps/api/src/worker/process-due.ts`, `apps/api/src/worker/loop.ts`, `apps/api/src/worker.ts`
@@ -575,7 +575,7 @@ git commit -m "feat: adiciona worker que dispara lembretes sem duplicar e com no
 
 ---
 
-### Tarefa 11: Cabeçalhos, CORS, erros e log seguro
+### Task 11: Cabeçalhos, CORS, erros e log seguro
 
 **Files:**
 - Create: `apps/api/src/security/hardening.ts`, `apps/api/src/security/audit.ts`
@@ -619,7 +619,7 @@ git commit -m "feat: adiciona cabeçalhos de segurança, CORS restrito, auditori
 
 ---
 
-### Tarefa 12: Fluxo completo, imagem e documentação
+### Task 12: Fluxo completo, imagem e documentação
 
 **Files:**
 - Create: `apps/api/src/e2e/flow.test.ts`, `apps/api/Dockerfile`, `apps/api/README.md`
