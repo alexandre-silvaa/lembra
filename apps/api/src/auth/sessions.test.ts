@@ -95,6 +95,15 @@ describe('rotateRefresh', () => {
     );
   });
 
+  it('o erro de reuso informa de quem é a sessão; token desconhecido não informa ninguém', async () => {
+    const s1 = await issueSession(db.appPool, cfg, userId, now);
+    await rotateRefresh(db.appPool, cfg, s1.refresh, now);
+    const reuse = await rotateRefresh(db.appPool, cfg, s1.refresh, now).catch((e) => e);
+    expect(reuse.userId).toBe(userId);
+    const unknown = await rotateRefresh(db.appPool, cfg, 'qualquer-coisa', now).catch((e) => e);
+    expect(unknown.userId).toBeUndefined();
+  });
+
   it('refresh expirado (31 dias) é recusado, sem acusar reuso', async () => {
     const s = await issueSession(db.appPool, cfg, userId, now);
     const err = await rotateRefresh(db.appPool, cfg, s.refresh, plusDays(now, 31)).catch((e) => e);

@@ -113,6 +113,26 @@ describe('authenticate', () => {
     await expect(authenticate(db.appPool, good, plusMinutes(now, 16))).resolves.toHaveProperty('id');
   });
 
+  it('o erro informa o motivo, o usuário e qual falha bloqueou a conta, sem mudar a mensagem pública', async () => {
+    const unknown = await authenticate(db.appPool, { email: 'x@x.com', password: 'qualquer-coisa-1' }, now).catch((e) => e);
+    expect(unknown.failure).toEqual({ reason: 'unknown_email' });
+
+    const flags: unknown[] = [];
+    let userId = '';
+    for (let i = 0; i < 5; i++) {
+      const err = await authenticate(db.appPool, bad, now).catch((e) => e);
+      expect(err.failure.reason).toBe('wrong_password');
+      userId = err.failure.userId;
+      flags.push(err.failure.justLocked);
+    }
+    expect(userId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(flags).toEqual([false, false, false, false, true]);
+
+    const locked = await authenticate(db.appPool, good, now).catch((e) => e);
+    expect(locked.failure).toEqual({ reason: 'locked', userId });
+    expect(locked.message).toBe(unknown.message);
+  });
+
   it('4 falhas não bloqueiam', async () => {
     for (let i = 0; i < 4; i++) await authenticate(db.appPool, bad, now).catch(() => undefined);
     await expect(authenticate(db.appPool, good, now)).resolves.toHaveProperty('id');

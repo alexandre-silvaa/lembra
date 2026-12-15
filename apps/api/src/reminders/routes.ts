@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import type { Pool } from 'pg';
 import type { Config } from '../config.js';
+import { invalidField, validationFailed } from '../http.js';
 import {
   completeReminder,
   createReminder,
@@ -22,7 +23,6 @@ import {
   snoozeBody,
 } from './schemas.js';
 
-const invalid = (reply: FastifyReply) => reply.code(422).send({ message: 'Dados inválidos.' });
 const notFound = (reply: FastifyReply) => reply.code(404).send({ message: 'Lembrete não encontrado.' });
 const isPast = (dueAt: Date, now: Date) => dueAt.getTime() < now.getTime() - PAST_TOLERANCE_MS;
 
@@ -35,18 +35,18 @@ export const reminderRoutes: FastifyPluginAsync<{ config: Config; pool: Pool }> 
 
   app.post('/reminders', auth, async (request, reply) => {
     const body = createBody.safeParse(request.body);
-    if (!body.success) return invalid(reply);
+    if (!body.success) return validationFailed(reply, body.error);
     if (isPast(body.data.dueAt, new Date())) return reply.code(422).send({ message: PAST_MESSAGE });
     return reply.code(201).send(await createReminder(ctx, request.userId, body.data));
   });
 
   app.get('/reminders', auth, async (request, reply) => {
     const query = listQuery.safeParse(request.query);
-    if (!query.success) return invalid(reply);
+    if (!query.success) return validationFailed(reply, query.error);
     let cursor = null;
     if (query.data.cursor !== undefined) {
       cursor = decodeCursor(query.data.cursor);
-      if (!cursor) return invalid(reply);
+      if (!cursor) return invalidField(reply, 'cursor', 'invalid_cursor');
     }
     return listReminders(ctx, request.userId, query.data.status, query.data.limit, cursor);
   });
@@ -60,7 +60,7 @@ export const reminderRoutes: FastifyPluginAsync<{ config: Config; pool: Pool }> 
   app.patch<{ Params: { id: string } }>('/reminders/:id', auth, async (request, reply) => {
     if (!isUuid(request.params.id)) return notFound(reply);
     const body = patchBody.safeParse(request.body);
-    if (!body.success) return invalid(reply);
+    if (!body.success) return validationFailed(reply, body.error);
     if (body.data.dueAt && isPast(body.data.dueAt, new Date())) {
       return reply.code(422).send({ message: PAST_MESSAGE });
     }
@@ -83,7 +83,7 @@ export const reminderRoutes: FastifyPluginAsync<{ config: Config; pool: Pool }> 
   app.post<{ Params: { id: string } }>('/reminders/:id/snooze', auth, async (request, reply) => {
     if (!isUuid(request.params.id)) return notFound(reply);
     const body = snoozeBody.safeParse(request.body);
-    if (!body.success) return invalid(reply);
+    if (!body.success) return validationFailed(reply, body.error);
     const result = await snoozeReminder(ctx, request.userId, request.params.id, body.data.minutes, new Date());
     if (result === null) return notFound(reply);
     if (result === 'conflict') {

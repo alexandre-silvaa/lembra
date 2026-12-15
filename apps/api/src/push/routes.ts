@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod';
 import type { Config } from '../config.js';
 import { withUser } from '../db/pool.js';
+import { validationFailed } from '../http.js';
 
 export const MAX_SUBSCRIPTIONS_PER_USER = 10;
 
@@ -46,7 +47,7 @@ export const pushRoutes: FastifyPluginAsync<{ config: Config; pool: Pool }> = as
 
   app.post('/push/subscriptions', auth, async (request, reply) => {
     const body = subscribeBody.safeParse(request.body);
-    if (!body.success) return reply.code(422).send({ message: 'Dados inválidos.' });
+    if (!body.success) return validationFailed(reply, body.error);
     const { endpoint: url, keys } = body.data;
 
     const limited = await withUser(pool, request.userId, async (client) => {
@@ -72,7 +73,7 @@ export const pushRoutes: FastifyPluginAsync<{ config: Config; pool: Pool }> = as
 
   app.delete('/push/subscriptions', auth, async (request, reply) => {
     const body = unsubscribeBody.safeParse(request.body);
-    if (!body.success) return reply.code(422).send({ message: 'Dados inválidos.' });
+    if (!body.success) return validationFailed(reply, body.error);
 
     const removed = await withUser(pool, request.userId, async (client) => {
       const r = await client.query('delete from push_subscriptions where endpoint = $1', [body.data.endpoint]);

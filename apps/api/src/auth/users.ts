@@ -25,9 +25,19 @@ export class InvalidTimezoneError extends Error {
   }
 }
 
-/** Mesma mensagem para e-mail desconhecido, senha errada e conta bloqueada. */
+export type CredentialFailure = {
+  reason: 'unknown_email' | 'wrong_password' | 'locked';
+  userId?: string;
+  /** Esta falha foi a que bloqueou a conta. */
+  justLocked?: boolean;
+};
+
+/**
+ * Mesma mensagem para e-mail desconhecido, senha errada e conta bloqueada. O motivo fica só em
+ * `failure`, para a auditoria; nunca vai na resposta.
+ */
 export class InvalidCredentialsError extends Error {
-  constructor() {
+  constructor(readonly failure: CredentialFailure) {
     super('E-mail ou senha incorretos.');
   }
 }
@@ -98,25 +108,30 @@ export async function authenticate(
 
   if (!user) {
     await verifyPassword(await getDummyHash(), input.password);
-    throw new InvalidCredentialsError();
+    throw new InvalidCredentialsError({ reason: 'unknown_email' });
   }
 
   const ok = await verifyPassword(user.password_hash, input.password);
 
   if (user.locked_until && user.locked_until > now) {
-    throw new InvalidCredentialsError(); // conta bloqueada: nem a senha certa entra
+    throw new InvalidCredentialsError({ reason: 'locked', userId: user.id }); // nem a senha certa entra
   }
 
   if (!ok) {
     const lockUntil = new Date(now.getTime() + LOCK_MINUTES * 60_000);
-    await pool.query(
+    const updated = await pool.query<{ failed_attempts: number }>(
       `update users
        set failed_attempts = failed_attempts + 1,
            locked_until = case when failed_attempts + 1 >= $2 then $3::timestamptz else locked_until end
-       where id = $1`,
+       where id = $1
+       returning failed_attempts`,
       [user.id, MAX_FAILED_ATTEMPTS, lockUntil],
     );
-    throw new InvalidCredentialsError();
+    throw new InvalidCredentialsError({
+      reason: 'wrong_password',
+      userId: user.id,
+      justLocked: updated.rows[0]?.failed_attempts === MAX_FAILED_ATTEMPTS,
+    });
   }
 
   await pool.query('update users set failed_attempts = 0, locked_until = null where id = $1', [user.id]);

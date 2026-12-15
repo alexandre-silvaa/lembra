@@ -16,7 +16,11 @@ export class InvalidAccessTokenError extends Error {
 }
 
 export class InvalidRefreshError extends Error {
-  constructor(readonly reuseDetected: boolean) {
+  constructor(
+    readonly reuseDetected: boolean,
+    /** Dono da sessão, quando o token é conhecido (para a auditoria). */
+    readonly userId?: string,
+  ) {
     super('Sessão inválida ou expirada.');
   }
 }
@@ -112,7 +116,7 @@ export async function rotateRefresh(
         'update refresh_tokens set revoked_at = $2 where family_id = $1 and revoked_at is null',
         [row.family_id, now],
       );
-      return { error: new InvalidRefreshError(true) };
+      return { error: new InvalidRefreshError(true, row.user_id) };
     }
     if (row.expires_at <= now) return { error: new InvalidRefreshError(false) };
 

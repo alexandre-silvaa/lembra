@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
 import { normalizeEmail } from '../auth/users.js';
+import type { AuditFn } from './audit.js';
 import type { Limiter } from './rate-limit.js';
 
 export type RateLimitRule = {
@@ -18,7 +19,9 @@ declare module 'fastify' {
   }
 }
 
-type Check = { key: string; limit: number; windowMs: number; failClosed: boolean };
+type Check = { key: string; label: string; limit: number; windowMs: number; failClosed: boolean };
+
+const AUDIT_DEDUPE_MAX_MS = 300_000;
 
 const GLOBAL_PER_IP = { limit: 120, windowMs: 60_000 };
 const PER_USER = { limit: 60, windowMs: 60_000 };
@@ -42,16 +45,17 @@ function checksFor(request: FastifyRequest): Check[] {
   const routeFailsClosed = rules.some((r) => r.failClosed);
 
   const checks: Check[] = [
-    { key: `rl:ip:${request.ip}`, ...GLOBAL_PER_IP, failClosed: routeFailsClosed },
+    { key: `rl:ip:${request.ip}`, label: 'global_ip', ...GLOBAL_PER_IP, failClosed: routeFailsClosed },
   ];
   if (request.userId) {
-    checks.push({ key: `rl:user:${request.userId}`, ...PER_USER, failClosed: false });
+    checks.push({ key: `rl:user:${request.userId}`, label: 'user', ...PER_USER, failClosed: false });
   }
   rules.forEach((rule, index) => {
     const id = identity(request, rule.by);
     if (id === undefined) return;
     checks.push({
       key: `rl:route:${request.method}:${request.routeOptions.url ?? ''}:${index}:${rule.by}:${id}`,
+      label: rule.by,
       limit: rule.limit,
       windowMs: rule.windowMs,
       failClosed: rule.failClosed ?? false,
@@ -64,8 +68,25 @@ function checksFor(request: FastifyRequest): Check[] {
  * Roda no preHandler (corpo já lido, para poder limitar por e-mail) e depois do hook que
  * identifica o usuário. A IP vem de `request.ip`, que só olha X-Forwarded-For com trustProxy.
  */
-export const rateLimitPlugin = fp<{ limiter: Limiter }>(
-  async (app, { limiter }) => {
+export const rateLimitPlugin = fp<{ limiter: Limiter; audit?: AuditFn }>(
+  async (app, { limiter, audit }) => {
+    /** Audita o bloqueio uma vez por chave e janela; o próprio limitador faz o dedupe. */
+    const auditBlock = async (request: FastifyRequest, check: Check): Promise<void> => {
+      if (!audit) return;
+      try {
+        const first = await limiter.consume(`rl:audit:${check.key}`, 1, Math.min(check.windowMs, AUDIT_DEDUPE_MAX_MS));
+        if (!first.allowed) return;
+        await audit({
+          event: 'rate_limited',
+          userId: request.userId || undefined,
+          ip: request.ip,
+          meta: { route: request.routeOptions.url ?? '', rule: check.label },
+        });
+      } catch {
+        // sem Redis não há dedupe; melhor não auditar do que gravar uma linha por requisição
+      }
+    };
+
     app.addHook('preHandler', async (request, reply) => {
       for (const check of checksFor(request)) {
         let result;
@@ -79,6 +100,7 @@ export const rateLimitPlugin = fp<{ limiter: Limiter }>(
           continue;
         }
         if (!result.allowed) {
+          await auditBlock(request, check);
           return reply
             .code(429)
             .header('Retry-After', String(result.retryAfterSec))
