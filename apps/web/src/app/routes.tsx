@@ -1,10 +1,10 @@
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router-dom';
 import App from '@/App';
 import { CadastroContainer, LoginContainer } from '@/features/auth';
-import { HomeContainer } from '@/features/reminders';
+import { FormContainer, HistoryContainer, HomeContainer } from '@/features/reminders';
 import { PublicOnly, RequireSession } from './route-guards';
 
-// As telas protegidas entram nas tarefas 7, 8 e 10; por enquanto, marcadores.
+// Configurações entra na tarefa 10; por enquanto, marcador.
 export const appRoutes: RouteObject[] = [
   {
     element: <App />,
@@ -20,9 +20,9 @@ export const appRoutes: RouteObject[] = [
         element: <RequireSession />,
         children: [
           { path: '/', element: <HomeContainer /> },
-          { path: '/novo', element: <p>novo</p> },
-          { path: '/lembretes/:id/editar', element: <p>editar</p> },
-          { path: '/historico', element: <p>histórico</p> },
+          { path: '/novo', element: <FormContainer /> },
+          { path: '/lembretes/:id/editar', element: <FormContainer /> },
+          { path: '/historico', element: <HistoryContainer /> },
           { path: '/configuracoes', element: <p>configurações</p> },
         ],
       },

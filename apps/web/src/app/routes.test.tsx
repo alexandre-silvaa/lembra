@@ -37,6 +37,6 @@ describe('rotas', () => {
   it('autenticado vê as rotas protegidas', async () => {
     asAna();
     renderRoute('/historico');
-    expect(await screen.findByText('histórico')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Histórico' })).toBeInTheDocument();
   });
 });

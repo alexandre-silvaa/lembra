@@ -109,6 +109,24 @@ describe('tela inicial', () => {
     expect(row).not.toHaveClass('desatando');
   });
 
+  it('Adiar abre a folha, adia pela opção escolhida e avisa Adiado.', async () => {
+    listServer(fixtures());
+    let minutes: number | undefined;
+    server.use(
+      mswHttp.post('/api/reminders/r2/snooze', async ({ request }) => {
+        minutes = ((await request.json()) as { minutes: number }).minutes;
+        return HttpResponse.json(make('r2', 'Buscar encomenda', '2026-12-15T19:00:00Z'));
+      }),
+    );
+    renderRoute('/');
+    const row = (await screen.findByText('Buscar encomenda')).closest('li')!;
+    await userEvent.click(within(row).getByRole('button', { name: /Adiar/ }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '30 min' }));
+    expect(await screen.findByText('Adiado.')).toBeInTheDocument();
+    expect(minutes).toBe(30);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('lista vazia mostra o convite do spec', async () => {
     listServer([]);
     renderRoute('/');

@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import SnoozeSheet from '../form/components/snooze-sheet';
 import EmptyState from './components/empty-state';
 import NextReminder from './components/next-reminder';
 import Thread from './components/thread';
@@ -44,9 +45,16 @@ export default function HomePresentation(props: IHomePresentation) {
       {!loading && !error && groups.length > 0 && (
         <>
           <NextReminder next={next} />
-          <Thread groups={groups} untying={props.untying} onComplete={props.onComplete} onOpen={props.onOpen} />
+          <Thread groups={groups} untying={props.untying} onComplete={props.onComplete} onOpen={props.onOpen} onSnooze={props.onSnooze} />
         </>
       )}
+
+      <SnoozeSheet
+        open={props.snoozing !== null}
+        timezone={props.snoozing?.timezone ?? 'UTC'}
+        onPick={props.onPickSnooze}
+        onClose={props.onCloseSnooze}
+      />
 
       <button
         type="button"

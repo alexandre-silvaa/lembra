@@ -4,9 +4,9 @@ import type { IHomePresentation } from '../types';
 
 type IReminderRow = {
   readonly row: IReminderView;
-} & Pick<IHomePresentation, 'untying' | 'onComplete' | 'onOpen'>;
+} & Pick<IHomePresentation, 'untying' | 'onComplete' | 'onOpen' | 'onSnooze'>;
 
-export default function ReminderRow({ row, untying, onComplete, onOpen }: IReminderRow) {
+export default function ReminderRow({ row, untying, onComplete, onOpen, onSnooze }: IReminderRow) {
   const untyingNow = untying.has(row.id);
   return (
     <li className={`relative flex items-center gap-3 py-3 pl-6 ${untyingNow ? 'desatando' : ''}`}>
@@ -30,6 +30,14 @@ export default function ReminderRow({ row, untying, onComplete, onOpen }: IRemin
           {row.badge}
         </span>
       )}
+      <button
+        type="button"
+        aria-label={`Adiar ${row.title}`}
+        onClick={() => onSnooze(row.id)}
+        className="min-h-11 shrink-0 rounded-control px-3 text-sm font-medium text-text-muted"
+      >
+        Adiar
+      </button>
       <button
         type="button"
         aria-label={`Concluir ${row.title}`}

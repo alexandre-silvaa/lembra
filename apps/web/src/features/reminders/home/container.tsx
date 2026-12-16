@@ -20,7 +20,8 @@ export default function HomeContainer() {
   const now = useNow();
   const online = useOnlineStatus();
   const query = useReminders();
-  const { complete } = useReminderMutations();
+  const { complete, snooze } = useReminderMutations();
+  const [snoozingId, setSnoozingId] = useState<string | null>(null);
   const [untying, setUntying] = useState<ReadonlySet<string>>(new Set());
   const untied = useRef(new Set<string>());
 
@@ -50,6 +51,16 @@ export default function HomeContainer() {
     [complete, notify],
   );
 
+  const snoozing = reminders.find((item) => item.id === snoozingId);
+  const onPickSnooze = (minutes: number) => {
+    if (!snoozingId) return;
+    snooze.mutate(
+      { id: snoozingId, minutes },
+      { onSuccess: () => notify({ kind: 'success', message: 'Adiado.' }) },
+    );
+    setSnoozingId(null);
+  };
+
   const props: IHomePresentation = {
     next: nextApi ? toView(nextApi, now) : null,
     groups,
@@ -57,6 +68,10 @@ export default function HomeContainer() {
     error: query.isError && !query.data,
     online,
     untying,
+    snoozing: snoozing ? { id: snoozing.id, timezone: snoozing.timezone } : null,
+    onSnooze: setSnoozingId,
+    onPickSnooze,
+    onCloseSnooze: () => setSnoozingId(null),
     onComplete,
     onOpen: (id) => void navigate(`/lembretes/${id}/editar`),
     onCreate: () => void navigate('/novo'),

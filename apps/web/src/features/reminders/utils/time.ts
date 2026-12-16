@@ -45,3 +45,8 @@ export function formatRelative(iso: string, now: Date): string {
 export function isPastBeyondTolerance(iso: string, now: Date): boolean {
   return new Date(iso).getTime() < now.getTime() - TOLERANCE_MS;
 }
+
+/** Valor inicial do formulário: a próxima hora cheia no fuso escolhido. */
+export function nextFullHourLocal(zone: string, now: Date): string {
+  return DateTime.fromJSDate(now, { zone }).plus({ hours: 1 }).startOf('hour').toFormat(LOCAL_INPUT);
+}

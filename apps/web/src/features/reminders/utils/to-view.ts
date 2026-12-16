@@ -7,7 +7,7 @@ export function toView(reminder: IReminderApi, now: Date): IReminderView {
   const due = new Date(reminder.dueAt).getTime();
   const notify = new Date(reminder.notifyAt ?? reminder.dueAt).getTime();
   const time = formatTime(reminder.dueAt, reminder.timezone);
-  const base = { id: reminder.id, time, title: reminder.title, repeats: reminder.recurrence !== null };
+  const base = { id: reminder.id, timezone: reminder.timezone, time, title: reminder.title, repeats: reminder.recurrence !== null };
 
   if (reminder.status === 'sent') return { ...base, state: 'sent', badge: 'Avisado' };
   if (notify > now.getTime() && due < now.getTime()) {

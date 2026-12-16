@@ -29,10 +29,12 @@ export function useReminderMutations() {
   return {
     create: useMutation({
       mutationFn: (body: ICreateReminder) => remindersApi.create(body),
+      meta: { silent: true }, // o formulário mostra o erro no campo ou no aviso de salvar
       onSettled: refresh,
     }),
     update: useMutation({
       mutationFn: ({ id, body }: { id: string; body: Partial<ICreateReminder> }) => remindersApi.update(id, body),
+      meta: { silent: true },
       onSettled: refresh,
     }),
     complete: useMutation<IReminderApi, unknown, string, IContext>({
