@@ -1,12 +1,14 @@
 import '@testing-library/jest-dom/vitest';
 import 'fake-indexeddb/auto';
 import { cleanup } from '@testing-library/react';
+import { clear } from 'idb-keyval';
 import { server } from './server';
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  await clear(); // IndexedDB também é estado do aparelho: nada vaza entre testes
   server.resetHandlers();
   localStorage.clear();
   sessionStorage.clear();

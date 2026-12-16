@@ -4,8 +4,10 @@ import type { IUserApi } from '@/shared/@types/api';
 import { useRequestHandler } from '@/shared/hooks';
 import { onSessionExpired } from '@/shared/services/session-events';
 import { authApi, type ICredentials, type IRegisterBody } from '../api';
+import { AxiosError } from 'axios';
 import { runLogoutCleanup, runLogoutPrepare } from './logout-tasks';
 import { SessionContext } from './session-context';
+import { clearSessionSnapshot, readSessionSnapshot, saveSessionSnapshot } from './snapshot';
 import type { ISessionStatus } from './types';
 
 type IState = { status: ISessionStatus; user: IUserApi | null };
@@ -21,6 +23,7 @@ export default function SessionProvider({ children }: ISessionProvider) {
   const endSession = useCallback(async () => {
     client.clear();
     await runLogoutCleanup();
+    await clearSessionSnapshot();
     setState({ status: 'anonymous', user: null });
   }, [client]);
 
@@ -31,10 +34,15 @@ export default function SessionProvider({ children }: ISessionProvider) {
       setCustomLoader: noop,
       onRequest: async () => {
         const user = await authApi.me();
+        await saveSessionSnapshot(user);
         if (active) setState({ status: 'authenticated', user });
       },
-      onError: async () => {
-        if (active) setState({ status: 'anonymous', user: null });
+      onError: async (error) => {
+        // Sem rede não dá para saber se a sessão vale: abre com o último usuário para ler os lembretes salvos.
+        const offline = error instanceof AxiosError && !error.response;
+        const saved = offline ? await readSessionSnapshot() : null;
+        if (!offline) await clearSessionSnapshot();
+        if (active) setState(saved ? { status: 'authenticated', user: saved } : { status: 'anonymous', user: null });
       },
     });
     return () => {
@@ -45,11 +53,15 @@ export default function SessionProvider({ children }: ISessionProvider) {
   useEffect(() => onSessionExpired(() => void endSession()), [endSession]);
 
   const login = useCallback(async (body: ICredentials) => {
-    setState({ status: 'authenticated', user: await authApi.login(body) });
+    const user = await authApi.login(body);
+    await saveSessionSnapshot(user);
+    setState({ status: 'authenticated', user });
   }, []);
 
   const register = useCallback(async (body: IRegisterBody) => {
-    setState({ status: 'authenticated', user: await authApi.register(body) });
+    const user = await authApi.register(body);
+    await saveSessionSnapshot(user);
+    setState({ status: 'authenticated', user });
   }, []);
 
   const logout = useCallback(async () => {

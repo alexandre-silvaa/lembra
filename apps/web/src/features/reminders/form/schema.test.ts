@@ -1,10 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isoToLocalInput } from '../utils/time';
 import { reminderFormSchema } from './schema';
 
 const inFuture = '2099-05-01T10:00';
 const valid = { title: 'Dentista', note: '', when: inFuture, timezone: 'America/Sao_Paulo', recurrence: 'none' as const };
 const localAgo = (ms: number) => isoToLocalInput(new Date(Date.now() - ms).toISOString(), 'America/Sao_Paulo');
+
+// O campo tem precisão de minuto: com o relógio parado em :45 s o resultado não depende de quando o teste roda.
+beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T15:00:45Z') }));
+afterEach(() => vi.useRealTimers());
 
 const errorOf = async (value: object) => {
   try {

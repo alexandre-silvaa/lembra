@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { SessionProvider } from '@/features/auth';
 import LayoutProvider from '@/shared/context/layout/layout-provider';
 import { useLayout } from '@/shared/context/layout/use-layout';
+import PersistedProvider from './persistence/persisted-provider';
 import { createQueryClient } from './query-client';
 
 type IProviders = { readonly children: ReactNode };
@@ -13,12 +14,14 @@ function QueryProvider({ children }: IProviders) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
-// O cache persistido (leitura offline) entra na tarefa 9.
+// A leitura offline vem do PersistedProvider, abaixo da sessão (a chave do cache é por usuário).
 export default function Providers({ children }: IProviders) {
   return (
     <LayoutProvider>
       <QueryProvider>
-        <SessionProvider>{children}</SessionProvider>
+        <SessionProvider>
+          <PersistedProvider>{children}</PersistedProvider>
+        </SessionProvider>
       </QueryProvider>
     </LayoutProvider>
   );

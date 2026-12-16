@@ -8,6 +8,7 @@ import Providers from '@/app/providers';
 import { emitSessionExpired } from '@/shared/services/session-events';
 import { server } from '@/test/server';
 import { registerLogoutTask } from './logout-tasks';
+import { readSessionSnapshot, saveSessionSnapshot } from './snapshot';
 import { useSession } from './use-session';
 
 const ana = { id: 'u1', email: 'ana@exemplo.com', timezone: 'America/Sao_Paulo' };
@@ -101,5 +102,29 @@ describe('sessão', () => {
     await waitFor(() => expect(screen.getByText('status: anonymous')).toBeInTheDocument());
     expect(cleanup).toHaveBeenCalledOnce();
     unregister();
+  });
+
+  it('sem rede, com a sessão salva neste aparelho, abre offline como o último usuário', async () => {
+    await saveSessionSnapshot({ id: 'u1', email: 'ana@exemplo.com', timezone: 'America/Sao_Paulo' });
+    server.use(mswHttp.get('/api/me', () => HttpResponse.error()));
+    setup();
+    expect(await screen.findByText('status: authenticated')).toBeInTheDocument();
+  });
+
+  it('sem rede e sem sessão salva, é anônimo', async () => {
+    server.use(mswHttp.get('/api/me', () => HttpResponse.error()));
+    setup();
+    expect(await screen.findByText('status: anonymous')).toBeInTheDocument();
+  });
+
+  it('o 401 do /me apaga a sessão salva (não entra offline depois)', async () => {
+    await saveSessionSnapshot({ id: 'u1', email: 'ana@exemplo.com', timezone: 'America/Sao_Paulo' });
+    server.use(
+      mswHttp.get('/api/me', () => new HttpResponse(null, { status: 401 })),
+      mswHttp.post('/api/auth/refresh', () => new HttpResponse(null, { status: 401 })),
+    );
+    setup();
+    expect(await screen.findByText('status: anonymous')).toBeInTheDocument();
+    expect(await readSessionSnapshot()).toBeNull();
   });
 });
