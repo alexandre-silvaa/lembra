@@ -1,5 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
+import { SessionProvider } from '@/features/auth';
 import LayoutProvider from '@/shared/context/layout/layout-provider';
 import { useLayout } from '@/shared/context/layout/use-layout';
 import { createQueryClient } from './query-client';
@@ -12,11 +13,13 @@ function QueryProvider({ children }: IProviders) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
-// A sessão e o cache persistido entram nas tarefas 5 e 9.
+// O cache persistido (leitura offline) entra na tarefa 9.
 export default function Providers({ children }: IProviders) {
   return (
     <LayoutProvider>
-      <QueryProvider>{children}</QueryProvider>
+      <QueryProvider>
+        <SessionProvider>{children}</SessionProvider>
+      </QueryProvider>
     </LayoutProvider>
   );
 }
