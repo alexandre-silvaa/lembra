@@ -13,7 +13,8 @@ export function useReminderMutations() {
   const userId = user!.id;
   const pendingKey = remindersKeys.pending(userId);
 
-  const refresh = () => client.invalidateQueries({ queryKey: remindersKeys.all(userId) });
+  // refetchType "all": a lista da tela inicial está desmontada enquanto o formulário salva; ela precisa estar fresca ao voltar.
+  const refresh = () => client.invalidateQueries({ queryKey: remindersKeys.all(userId), refetchType: 'all' });
 
   /** Atualização otimista da lista de pendentes; volta ao estado anterior se a API falhar. */
   const optimistic = (change: (items: IReminderApi[]) => IReminderApi[]) => async (): Promise<IContext> => {

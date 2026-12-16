@@ -49,7 +49,14 @@ export default function Sheet({ open, title, onClose, children }: ISheet) {
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-40 flex items-end bg-text/40">
+    // O fundo escurecido fecha ao toque; o teclado já fecha com Esc (efeito acima), por isso não há onKeyDown aqui.
+    <div
+      role="presentation"
+      className="fixed inset-0 z-40 flex items-end bg-text/40"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
       <div
         ref={panel}
         role="dialog"

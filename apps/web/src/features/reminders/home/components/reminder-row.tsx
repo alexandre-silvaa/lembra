@@ -30,14 +30,17 @@ export default function ReminderRow({ row, untying, onComplete, onOpen, onSnooze
           {row.badge}
         </span>
       )}
-      <button
-        type="button"
-        aria-label={`Adiar ${row.title}`}
-        onClick={() => onSnooze(row.id)}
-        className="min-h-11 shrink-0 rounded-control px-3 text-sm font-medium text-text-muted"
-      >
-        Adiar
-      </button>
+      {/* Adiar um lembrete que ainda não venceu anteciparia o aviso: só vale para atrasado, avisado ou já adiado. */}
+      {row.state !== 'pending' && (
+        <button
+          type="button"
+          aria-label={`Adiar ${row.title}`}
+          onClick={() => onSnooze(row.id)}
+          className="min-h-11 shrink-0 rounded-control px-3 text-sm font-medium text-text-muted"
+        >
+          Adiar
+        </button>
+      )}
       <button
         type="button"
         aria-label={`Concluir ${row.title}`}

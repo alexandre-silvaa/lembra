@@ -127,4 +127,44 @@ describe('sessão', () => {
     expect(await screen.findByText('status: anonymous')).toBeInTheDocument();
     expect(await readSessionSnapshot()).toBeNull();
   });
+
+  it('sair sem rede: no próximo boot o logout é refeito ANTES do /me, e o aparelho não volta logado', async () => {
+    const order: string[] = [];
+    server.use(
+      mswHttp.get('/api/me', () => HttpResponse.json(ana)),
+      mswHttp.post('/api/auth/logout', () => HttpResponse.error()),
+    );
+    const first = setup();
+    await screen.findByText('status: authenticated');
+    await userEvent.click(screen.getByText('sair'));
+    expect(await screen.findByText('status: anonymous')).toBeInTheDocument(); // saiu localmente
+    first.unmount();
+
+    // a rede volta: o cookie ainda vale no servidor, então o app precisa encerrá-lo antes de qualquer outra coisa
+    server.use(
+      mswHttp.post('/api/auth/logout', () => {
+        order.push('logout');
+        return new HttpResponse(null, { status: 204 });
+      }),
+      mswHttp.get('/api/me', () => {
+        order.push('me');
+        return HttpResponse.json(ana);
+      }),
+    );
+    setup();
+    expect(await screen.findByText('status: anonymous')).toBeInTheDocument();
+    expect(order).toEqual(['logout']);
+  });
+
+  it('sessão expirada também desfaz o que o aparelho guardou do usuário (prepare roda)', async () => {
+    server.use(mswHttp.get('/api/me', () => HttpResponse.json(ana)));
+    const prepare = vi.fn(async () => undefined);
+    const unregister = registerLogoutTask({ prepare });
+    setup();
+    await screen.findByText('status: authenticated');
+    act(() => emitSessionExpired());
+    expect(await screen.findByText('status: anonymous')).toBeInTheDocument();
+    expect(prepare).toHaveBeenCalled();
+    unregister();
+  });
 });

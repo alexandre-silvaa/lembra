@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import Sheet from './index';
 
 function Harness() {
@@ -36,6 +36,19 @@ describe('Sheet', () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(opener).toHaveFocus();
+  });
+
+  it('toque no fundo escurecido fecha; toque dentro da folha não', async () => {
+    const onClose = vi.fn();
+    render(
+      <Sheet open title='T' onClose={onClose}>
+        <button>dentro</button>
+      </Sheet>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'dentro' }));
+    expect(onClose).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('dialog').parentElement!);
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it('fechado não renderiza nada', () => {

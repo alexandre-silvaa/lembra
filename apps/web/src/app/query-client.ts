@@ -33,7 +33,8 @@ export function createQueryClient(notify: (n: INotification) => void): QueryClie
           return failureCount < 1;
         },
       },
-      mutations: { retry: false },
+      // networkMode "always": sem rede a mutation falha logo (e a tela avisa) em vez de ficar pausada para sempre.
+      mutations: { retry: false, networkMode: 'always' },
     },
   });
 }

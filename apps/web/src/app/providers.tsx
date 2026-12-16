@@ -1,6 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { SessionProvider } from '@/features/auth';
+import { PushSession } from '@/features/notifications';
 import LayoutProvider from '@/shared/context/layout/layout-provider';
 import { useLayout } from '@/shared/context/layout/use-layout';
 import PersistedProvider from './persistence/persisted-provider';
@@ -20,7 +21,10 @@ export default function Providers({ children }: IProviders) {
     <LayoutProvider>
       <QueryProvider>
         <SessionProvider>
-          <PersistedProvider>{children}</PersistedProvider>
+          <PersistedProvider>
+            <PushSession />
+            {children}
+          </PersistedProvider>
         </SessionProvider>
       </QueryProvider>
     </LayoutProvider>

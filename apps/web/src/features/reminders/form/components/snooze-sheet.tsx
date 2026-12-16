@@ -43,6 +43,9 @@ export default function SnoozeSheet({ open, timezone, onPick, onClose }: ISnooze
           </li>
         ))}
       </ul>
+      <button type="button" onClick={onClose} className="mt-3 min-h-11 w-full rounded-control px-4 text-text-muted">
+        Cancelar
+      </button>
     </Sheet>
   );
 }

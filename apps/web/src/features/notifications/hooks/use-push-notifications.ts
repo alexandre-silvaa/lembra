@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { registerLogoutTask } from '@/features/auth';
 import { useLayout } from '@/shared/context/layout/use-layout';
 import { useRequestHandler } from '@/shared/hooks';
 import { notificationsApi } from '../api';
 import { isIos, isStandalone, supportsPush } from '../utils/platform';
 import { getRegistration } from '../utils/registration';
+import { currentSubscription } from '../utils/subscription';
 import { urlBase64ToUint8Array } from '../utils/vapid';
 
 export type IPushStatus = 'unsupported' | 'needs-install' | 'ready' | 'denied' | 'subscribed';
@@ -17,8 +17,6 @@ function initialStatus(): IPushStatus {
   if (Notification.permission === 'denied') return 'denied';
   return 'ready';
 }
-
-const currentSubscription = async () => (await getRegistration())?.pushManager.getSubscription() ?? null;
 
 export function usePushNotifications() {
   const { notify } = useLayout();
@@ -37,21 +35,6 @@ export function usePushNotifications() {
       active = false;
     };
   }, [status]);
-
-  // Logout: a assinatura deste aparelho sai do navegador e o endpoint vai para a API remover.
-  useEffect(
-    () =>
-      registerLogoutTask({
-        prepare: async () => {
-          const subscription = await currentSubscription();
-          if (!subscription) return;
-          const { endpoint } = subscription;
-          await subscription.unsubscribe();
-          return { endpoint };
-        },
-      }),
-    [],
-  );
 
   const enable = useCallback(async () => {
     if (status === 'needs-install' || status === 'unsupported' || status === 'denied') return;

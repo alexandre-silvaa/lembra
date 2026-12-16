@@ -109,17 +109,27 @@ describe('tela inicial', () => {
     expect(row).not.toHaveClass('desatando');
   });
 
+  it('Adiar só aparece no que já venceu ou foi avisado; lembrete futuro não pode ser antecipado', async () => {
+    listServer(fixtures());
+    renderRoute('/');
+    const rowOf = async (title: string) => (await screen.findByText(title)).closest('li')!;
+    expect(within(await rowOf('Buscar encomenda')).queryByRole('button', { name: /Adiar/ })).not.toBeInTheDocument();
+    expect(within(await rowOf('Remédio')).queryByRole('button', { name: /Adiar/ })).not.toBeInTheDocument();
+    expect(within(await rowOf('Pagar boleto')).getByRole('button', { name: /Adiar/ })).toBeInTheDocument(); // atrasado
+    expect(within(await rowOf('Treino')).getByRole('button', { name: /Adiar/ })).toBeInTheDocument(); // já avisado
+  });
+
   it('Adiar abre a folha, adia pela opção escolhida e avisa Adiado.', async () => {
     listServer(fixtures());
     let minutes: number | undefined;
     server.use(
-      mswHttp.post('/api/reminders/r2/snooze', async ({ request }) => {
+      mswHttp.post('/api/reminders/r4/snooze', async ({ request }) => {
         minutes = ((await request.json()) as { minutes: number }).minutes;
-        return HttpResponse.json(make('r2', 'Buscar encomenda', '2026-12-15T19:00:00Z'));
+        return HttpResponse.json(make('r4', 'Treino', '2026-12-15T12:30:00Z'));
       }),
     );
     renderRoute('/');
-    const row = (await screen.findByText('Buscar encomenda')).closest('li')!;
+    const row = (await screen.findByText('Treino')).closest('li')!;
     await userEvent.click(within(row).getByRole('button', { name: /Adiar/ }));
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '30 min' }));
     expect(await screen.findByText('Adiado.')).toBeInTheDocument();

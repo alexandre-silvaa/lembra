@@ -13,7 +13,7 @@ const reminder = {
   dueAt: '2099-05-01T13:00:00.000Z',
   timezone: 'America/Sao_Paulo',
   recurrence: null,
-  status: 'pending',
+  status: 'sent', // já avisado: só assim a linha oferece Adiar
 };
 
 const asAnonymous = () => server.use(mswHttp.get('/api/me', () => new HttpResponse(null, { status: 401 })));

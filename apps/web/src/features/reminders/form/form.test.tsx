@@ -123,6 +123,29 @@ describe('criar lembrete', () => {
   });
 });
 
+describe('voltar para a lista depois de salvar', () => {
+  it('a lista já volta atualizada, sem mostrar a versão antiga primeiro', async () => {
+    let items: IReminderApi[] = [{ ...saved, id: 'a', title: 'Antigo', recurrence: null }];
+    server.use(
+      mswHttp.get('/api/me', () => HttpResponse.json(ana)),
+      mswHttp.get('/api/reminders', () => HttpResponse.json({ items, nextCursor: null })),
+      mswHttp.post('/api/reminders', async () => {
+        const created = { ...saved, id: 'b', title: 'Dentista', recurrence: null };
+        items = [...items, created];
+        return HttpResponse.json(created, { status: 201 });
+      }),
+    );
+    renderRoute('/');
+    await screen.findAllByText('Antigo');
+    await userEvent.click(screen.getByRole('button', { name: 'Novo lembrete' }));
+    await fillBasics();
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await screen.findByRole('heading', { name: 'lembra' }); // já de volta à tela inicial
+    // síncrono de propósito: o novo item precisa estar lá assim que a lista volta
+    expect(screen.getAllByText('Dentista').length).toBeGreaterThan(0);
+  });
+});
+
 describe('editar lembrete', () => {
   const editServer = () => {
     asAna();

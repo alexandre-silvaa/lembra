@@ -15,12 +15,22 @@ type ISessionProvider = { readonly children: ReactNode };
 
 const noop = () => undefined;
 
+// Os cookies de sessão são httpOnly: só o servidor os apaga. Se o logout não chegou lá (sem rede, 5xx),
+// o aparelho continuaria logado no servidor; este marcador faz o próximo boot refazer o logout antes de tudo.
+const LOGOUT_PENDING_KEY = 'lembra:logout-pending';
+
+/** Resposta 4xx de sessão já morta (401, 403, 404) conta como logout feito; rede, 5xx e 429 não. */
+const logoutReached = (error: unknown): boolean =>
+  error instanceof AxiosError && error.response !== undefined && [401, 403, 404].includes(error.response.status);
+
 export default function SessionProvider({ children }: ISessionProvider) {
   const client = useQueryClient();
   const { performRequestWithHandlers } = useRequestHandler();
   const [state, setState] = useState<IState>({ status: 'loading', user: null });
 
   const endSession = useCallback(async () => {
+    // Sessão expirada não passa pelo logout: desfaz aqui o que o aparelho guardou (a assinatura de push).
+    await runLogoutPrepare();
     client.clear();
     await runLogoutCleanup();
     await clearSessionSnapshot();
@@ -33,6 +43,16 @@ export default function SessionProvider({ children }: ISessionProvider) {
       showErrorMessage: false,
       setCustomLoader: noop,
       onRequest: async () => {
+        if (localStorage.getItem(LOGOUT_PENDING_KEY)) {
+          try {
+            await authApi.logout();
+            localStorage.removeItem(LOGOUT_PENDING_KEY);
+          } catch (error) {
+            if (logoutReached(error)) localStorage.removeItem(LOGOUT_PENDING_KEY);
+          }
+          if (active) setState({ status: 'anonymous', user: null }); // nunca confia no /me antes de sair de verdade
+          return;
+        }
         const user = await authApi.me();
         await saveSessionSnapshot(user);
         if (active) setState({ status: 'authenticated', user });
@@ -69,8 +89,11 @@ export default function SessionProvider({ children }: ISessionProvider) {
     await performRequestWithHandlers({
       showErrorMessage: false,
       setCustomLoader: noop,
-      // Sem rede, sair localmente é o que importa: o aparelho não pode ficar logado.
+      // Sem rede, sair localmente é o que importa na tela; o servidor é avisado no próximo boot.
       onRequest: () => authApi.logout(endpoint ? { endpoint } : undefined),
+      onError: async (error) => {
+        if (!logoutReached(error)) localStorage.setItem(LOGOUT_PENDING_KEY, '1');
+      },
     });
     await endSession();
   }, [performRequestWithHandlers, endSession]);

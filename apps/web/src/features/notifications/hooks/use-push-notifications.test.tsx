@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { server } from '@/test/server';
 import { createWrapper } from '@/test/wrapper';
 import { fakeSubscription, installPushEnvironment, IPHONE_UA } from '@/test/push-fakes';
-import { runLogoutPrepare } from '@/features/auth/session/logout-tasks';
 import { usePushNotifications } from './use-push-notifications';
 
 const env = vi.hoisted(() => ({ registration: null as unknown }));
@@ -112,17 +111,5 @@ describe('disable e logout', () => {
     expect(deleted).toEqual({ endpoint: 'https://push.exemplo.com/ep1' });
     expect(existing.unsubscribe).toHaveBeenCalledOnce();
     expect(result.current.status).toBe('ready');
-  });
-
-  it('a tarefa de logout cancela a assinatura local e entrega o endpoint', async () => {
-    const existing = fakeSubscription('https://push.exemplo.com/ep1');
-    setup({ existing });
-    expect(await runLogoutPrepare()).toBe('https://push.exemplo.com/ep1');
-    expect(existing.unsubscribe).toHaveBeenCalledOnce();
-  });
-
-  it('sem assinatura, o logout não entrega endpoint', async () => {
-    setup({});
-    expect(await runLogoutPrepare()).toBeUndefined();
   });
 });

@@ -1,4 +1,5 @@
 import { AxiosError, AxiosHeaders, type AxiosResponse } from 'axios';
+import { onlineManager } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from './query-client';
 
@@ -36,5 +37,23 @@ describe('createQueryClient', () => {
       .execute(undefined)
       .catch(() => undefined);
     expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('sem rede a mutation falha na hora, em vez de ficar pausada, e avisa', async () => {
+    const notify = vi.fn();
+    const client = createQueryClient(notify);
+    onlineManager.setOnline(false);
+    try {
+      const run = client
+        .getMutationCache()
+        .build(client, { mutationFn: async () => Promise.reject(new AxiosError('Network Error', 'ERR_NETWORK')) })
+        .execute(undefined)
+        .then(() => 'terminou', () => 'falhou');
+      const outcome = await Promise.race([run, new Promise((resolve) => setTimeout(() => resolve('pausada'), 800))]);
+      expect(outcome).toBe('falhou');
+      expect(notify).toHaveBeenCalledOnce();
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 });

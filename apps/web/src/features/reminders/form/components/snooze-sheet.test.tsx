@@ -41,4 +41,11 @@ describe('SnoozeSheet', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Hoje às 9:00' }));
     expect(onPick).toHaveBeenCalledWith(3 * 60);
   });
+
+  it('tem Cancelar, para sair sem adiar', async () => {
+    const onClose = vi.fn();
+    render(<SnoozeSheet open timezone='America/Sao_Paulo' onPick={() => undefined} onClose={onClose} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
 });
