@@ -19,11 +19,11 @@ describe('rotas', () => {
   it('autenticado em /entrar e /cadastro vai para o início', async () => {
     asAna();
     const first = renderRoute('/entrar');
-    await screen.findByText('início');
+    await screen.findByRole('heading', { name: 'lembra' });
     expect(first.router.state.location.pathname).toBe('/');
     first.unmount();
     const second = renderRoute('/cadastro');
-    await screen.findByText('início');
+    await screen.findByRole('heading', { name: 'lembra' });
     expect(second.router.state.location.pathname).toBe('/');
   });
 

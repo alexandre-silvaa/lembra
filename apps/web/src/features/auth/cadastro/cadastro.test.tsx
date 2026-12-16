@@ -28,7 +28,7 @@ describe('tela de cadastro', () => {
     renderRoute('/cadastro');
     await fill('senha-bem-longa-1', 'senha-bem-longa-1');
     await userEvent.click(screen.getByRole('button', { name: 'Criar conta' }));
-    await screen.findByText('início');
+    await screen.findByRole('heading', { name: 'lembra' });
     expect(body).toMatchObject({ email: 'ana@exemplo.com', password: 'senha-bem-longa-1' });
     expect((body as { timezone: string }).timezone).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
   });

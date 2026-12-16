@@ -31,7 +31,7 @@ describe('tela de entrar', () => {
     const { router } = renderRoute('/entrar');
     await fill('ana@exemplo.com', 'senha-bem-longa-1');
     await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
-    await screen.findByText('início');
+    await screen.findByRole('heading', { name: 'lembra' });
     expect(router.state.location.pathname).toBe('/');
     expect(calls).toBe(1);
   });
