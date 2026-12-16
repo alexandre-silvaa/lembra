@@ -6,6 +6,8 @@ export type IReminderApi = {
   title: string;
   note: string | null;
   dueAt: string;
+  /** Quando o aviso dispara (muda ao adiar). A API passa a enviar; ausente, vale dueAt. */
+  notifyAt?: string;
   timezone: string;
   recurrence: { freq: IRecurrenceFreq } | null;
   status: IReminderStatus;
