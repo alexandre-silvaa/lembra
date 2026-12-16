@@ -139,3 +139,14 @@ Limites conhecidos:
 - O bloqueio da conta (5 falhas, 15 minutos) e o limite de 10 logins por hora por e-mail podem ser disparados por qualquer pessoa que conheça o e-mail: é o custo de proteger contra adivinhação de senha sem verificação de e-mail.
 - O token de acesso continua válido por até 15 minutos depois do logout ou da detecção de reuso.
 - As ações "Adiar" e "Concluir" da notificação exigem cookie e CSRF, que o service worker não tem com o app fechado. O plano 2 precisa de um token de ação assinado de uso único; hoje elas só funcionam com o app aberto.
+
+## Ações da notificação (`POST /actions`)
+
+Os botões "Adiar 10 min" e "Concluir" da notificação rodam no service worker, que com o app fechado não tem cookie nem token CSRF. Por isso cada push leva um `actionToken` e a rota `POST /actions` (corpo `{ token, action: 'snooze' | 'complete' }`) dispensa cookie e CSRF.
+
+- O token é um JWT HS256 de **24 h**, assinado com uma chave derivada do `JWT_SECRET` (`HMAC-SHA256(JWT_SECRET, 'lembra-action-v1')`). Um token de acesso não vale aqui, nem o contrário.
+- Autoriza **só** adiar (10 minutos) e concluir, **só** naquele lembrete.
+- Não é de uso único: `complete` repetido continua `200` (idempotente) e `snooze` repetido apenas adia de novo.
+- Respostas: `200` com o lembrete; `401` (token inválido, adulterado ou vencido); `404` lembrete inexistente; `409` ao adiar um concluído; `422` ação inválida. Limite de 30 por minuto por IP.
+- O token viaja dentro do push, que é cifrado até o navegador, e não aparece em log.
+- `ReminderDto` ganhou `notifyAt` (quando o aviso dispara; muda ao adiar).

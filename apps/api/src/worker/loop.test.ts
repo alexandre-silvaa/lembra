@@ -21,6 +21,7 @@ const sender: PushSender = {
 const deps = (extra: Partial<ProcessDeps> = {}): ProcessDeps => ({
   pool: db.workerPool,
   masterKey: master,
+  actionSecret: 'segredo-de-teste-com-mais-de-32-caracteres',
   sender,
   now: () => new Date(),
   log: { info: () => undefined, error: (_o, msg) => errors.push(msg) },

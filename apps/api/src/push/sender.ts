@@ -8,6 +8,8 @@ export type PushPayload = {
   reminderId: string;
   title: string;
   body: string;
+  /** Autoriza só adiar e concluir este lembrete, sem cookie (service worker com o app fechado). */
+  actionToken: string;
   actions: { action: 'snooze' | 'complete'; title: string }[];
 };
 

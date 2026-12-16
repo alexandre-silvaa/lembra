@@ -82,3 +82,8 @@ export function decodeCursor(raw: string): Cursor | null {
     return null;
   }
 }
+
+export const actionBody = z.object({
+  token: z.string().min(1).max(2048),
+  action: z.enum(['snooze', 'complete']),
+});

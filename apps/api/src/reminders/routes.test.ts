@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import { loadConfig } from '../config.js';
 import { setupTestDb, type TestDb } from '../db/test-db.js';
+import { signActionToken } from './action-token.js';
 
 const allowAll = { consume: async () => ({ allowed: true, remaining: 99, retryAfterSec: 0 }) };
 
@@ -421,5 +422,89 @@ describe('log', () => {
     expect(output).not.toContain('Sigiloso');
     expect(output).not.toContain('Sigilosa');
     expect(output).not.toContain(ana.access);
+  });
+});
+
+describe('POST /actions (ações da notificação, sem cookie e sem CSRF)', () => {
+  const act = (token: string, action: string) =>
+    app.inject({ method: 'POST', url: '/actions', payload: { token, action } });
+  const tokenFor = (userId: string, reminderId: string, now = new Date()) =>
+    signActionToken(env.JWT_SECRET, { userId, reminderId }, now);
+  const dbRow = async (id: string) =>
+    (await db.adminPool.query('select status, notify_at from reminders where id = $1', [id])).rows[0];
+
+  it('adiar com token válido e sem cookies: 200, pending e aviso em cerca de 10 minutos', async () => {
+    const { body } = await create(ana);
+    await db.adminPool.query("update reminders set status = 'sent' where id = $1", [body.id]);
+    const before = Date.now();
+    const res = await act(tokenFor(ana.id, body.id), 'snooze');
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ id: body.id, status: 'pending' });
+    const row = await dbRow(body.id);
+    expect(row.status).toBe('pending');
+    expect(row.notify_at.getTime()).toBeGreaterThanOrEqual(before + 10 * 60_000 - 2000);
+    expect(row.notify_at.getTime()).toBeLessThanOrEqual(Date.now() + 10 * 60_000 + 2000);
+  });
+
+  it('concluir com token válido: 200 e status done; repetir continua 200', async () => {
+    const { body } = await create(ana);
+    const token = tokenFor(ana.id, body.id);
+    const first = await act(token, 'complete');
+    expect(first.statusCode).toBe(200);
+    expect(first.json().status).toBe('done');
+    expect((await act(token, 'complete')).statusCode).toBe(200);
+    expect((await dbRow(body.id)).status).toBe('done');
+  });
+
+  it('adiar um lembrete concluído dá 409', async () => {
+    const { body } = await create(ana);
+    await act(tokenFor(ana.id, body.id), 'complete');
+    expect((await act(tokenFor(ana.id, body.id), 'snooze')).statusCode).toBe(409);
+  });
+
+  it('o token vale só para o lembrete dele; o de outro usuário não enxerga o lembrete (404)', async () => {
+    const mine = (await create(ana)).body;
+    const other = (await create(ana)).body;
+    await act(tokenFor(ana.id, mine.id), 'complete');
+    expect((await dbRow(other.id)).status).toBe('pending'); // o outro lembrete da Ana não mudou
+    // token da Bia apontando para o lembrete da Ana
+    const res = await act(tokenFor(bia.id, other.id), 'complete');
+    expect(res.statusCode).toBe(404);
+    expect((await dbRow(other.id)).status).toBe('pending');
+  });
+
+  it('token adulterado ou vencido dá 401 com a mensagem do app', async () => {
+    const { body } = await create(ana);
+    const good = tokenFor(ana.id, body.id);
+    const tampered = good.slice(0, -1) + (good.endsWith('A') ? 'B' : 'A');
+    const expired = tokenFor(ana.id, body.id, new Date(Date.now() - 25 * 60 * 60_000));
+    for (const token of [tampered, expired, 'lixo']) {
+      const res = await act(token, 'complete');
+      expect(res.statusCode).toBe(401);
+      expect(res.json()).toEqual({ message: 'Ação expirada. Abra o lembra.' });
+    }
+    expect((await dbRow(body.id)).status).toBe('pending');
+  });
+
+  it('ação desconhecida dá 422', async () => {
+    const { body } = await create(ana);
+    expect((await act(tokenFor(ana.id, body.id), 'delete')).statusCode).toBe(422);
+    expect((await dbRow(body.id)).status).toBe('pending');
+  });
+
+  it('um token de ação não autentica GET /me nem outras rotas, mesmo posto no cookie de acesso', async () => {
+    const { body } = await create(ana);
+    const token = tokenFor(ana.id, body.id);
+    const me = await app.inject({ method: 'GET', url: '/me', cookies: { access: token } });
+    expect(me.statusCode).toBe(401);
+    const list = await app.inject({ method: 'GET', url: '/reminders?status=pending', cookies: { access: token } });
+    expect(list.statusCode).toBe(401);
+  });
+
+  it('a resposta traz notifyAt (o front mostra Adiado até)', async () => {
+    const { body } = await create(ana);
+    const res = await act(tokenFor(ana.id, body.id), 'snooze');
+    const notifyAt = new Date(res.json().notifyAt).getTime();
+    expect(Math.abs(notifyAt - (Date.now() + 10 * 60_000))).toBeLessThan(3000);
   });
 });

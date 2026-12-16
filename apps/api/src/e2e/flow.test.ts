@@ -115,13 +115,14 @@ describe('fluxo completo', () => {
     expect(raw.rows[0].note_enc.toString('utf8')).not.toContain('raio-x');
 
     // Antes da hora o worker não envia nada.
-    const early = await processDueReminders({ pool: db.workerPool, masterKey: config.masterKey, sender, now: () => new Date() });
+    const early = await processDueReminders({ pool: db.workerPool, masterKey: config.masterKey, actionSecret: config.jwtSecret, sender, now: () => new Date() });
     expect(early).toEqual({ sent: 0, retried: 0, failed: 0 });
 
     // Duas horas depois, o worker envia: só ao aparelho da Ana, com o título decifrado.
     const late = await processDueReminders({
       pool: db.workerPool,
       masterKey: config.masterKey,
+      actionSecret: config.jwtSecret,
       sender,
       now: () => new Date(Date.now() + 2 * 3600_000),
     });

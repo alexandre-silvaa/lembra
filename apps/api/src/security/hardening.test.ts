@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import { loadConfig } from '../config.js';
 import { setupTestDb, type TestDb } from '../db/test-db.js';
+import { signActionToken } from '../reminders/action-token.js';
 import { allowAll, makeCall, signUp, testEnv } from '../testing/session.js';
 import { BODY_LIMIT_BYTES, loggerOptions, registerHardening } from './hardening.js';
 
@@ -194,6 +195,31 @@ describe('integrado ao app completo', () => {
     for (const secret of ['senha-bem-longa', 'senha-errada', 'Sigiloso', 'Sigilosa', 'exemplo.com', cookie('access'), cookie('refresh'), cookie('csrf')]) {
       expect(output).not.toContain(secret);
     }
+  });
+
+  it('depois de POST /actions, nenhuma linha de log contém o token de ação', async () => {
+    const reg = await full.inject({
+      method: 'POST',
+      url: '/auth/register',
+      payload: { email: 'acao@exemplo.com', password: 'senha-bem-longa-1', timezone: 'UTC' },
+    });
+    const cookie = (name: string) => reg.cookies.find((c) => c.name === name)!.value;
+    const created = await full.inject({
+      method: 'POST',
+      url: '/reminders',
+      payload: { title: 'Lembrete', dueAt: new Date(Date.now() + 3600_000).toISOString(), timezone: 'UTC' },
+      cookies: { access: cookie('access'), csrf: cookie('csrf') },
+      headers: { 'x-csrf-token': cookie('csrf') },
+    });
+    const token = signActionToken(config.jwtSecret, { userId: reg.json().id, reminderId: created.json().id }, new Date());
+    logs.length = 0;
+    expect((await full.inject({ method: 'POST', url: '/actions', payload: { token, action: 'snooze' } })).statusCode).toBe(200);
+    const bad = token.slice(0, -2) + 'xx';
+    expect((await full.inject({ method: 'POST', url: '/actions', payload: { token: bad, action: 'snooze' } })).statusCode).toBe(401);
+
+    const output = logs.join('');
+    expect(output.length).toBeGreaterThan(0);
+    for (const secret of [token, bad, token.split('.')[2]!]) expect(output).not.toContain(secret);
   });
 
   it('422 de validação traz message e issues (path e code), sem repetir o valor enviado', async () => {

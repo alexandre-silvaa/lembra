@@ -20,6 +20,7 @@ await startWorker(
   {
     pool,
     masterKey: config.masterKey,
+    actionSecret: config.jwtSecret,
     sender: createWebPushSender(config.vapid),
     now: () => new Date(),
     log,

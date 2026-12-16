@@ -16,6 +16,8 @@ export type ReminderDto = {
   timezone: string;
   recurrence: Recurrence | null;
   status: ReminderStatus;
+  /** Quando o aviso dispara; muda ao adiar. */
+  notifyAt: string;
 };
 
 export type RepoContext = { pool: Pool; masterKey: Buffer };
@@ -57,6 +59,7 @@ function toDto(row: Row, key: Buffer): ReminderDto {
     timezone: row.timezone,
     recurrence: row.recurrence,
     status: row.status,
+    notifyAt: row.notify_at.toISOString(),
   };
 }
 

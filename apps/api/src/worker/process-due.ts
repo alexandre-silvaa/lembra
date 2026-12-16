@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import { decryptField, unwrapKey } from '../crypto/field.js';
 import { withTx } from '../db/pool.js';
 import type { PushPayload, PushResult, PushSender } from '../push/sender.js';
+import { signActionToken } from '../reminders/action-token.js';
 import { nextOccurrenceAfter, type Recurrence } from '../reminders/recurrence.js';
 import { continueSeries } from '../reminders/series.js';
 
@@ -20,6 +21,8 @@ export type WorkerLogger = {
 export type ProcessDeps = {
   pool: Pool;
   masterKey: Buffer;
+  /** Segredo de onde sai a chave dos tokens de ação (o mesmo JWT_SECRET da API). */
+  actionSecret: string;
   sender: PushSender;
   now: () => Date;
   batchSize?: number;
@@ -193,6 +196,7 @@ async function deliver(
     reminderId: row.id,
     title,
     body,
+    actionToken: signActionToken(deps.actionSecret, { userId: row.user_id, reminderId: row.id }, now),
     actions: [
       { action: 'snooze', title: 'Adiar 10 min' },
       { action: 'complete', title: 'Concluir' },

@@ -2,6 +2,7 @@ import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import type { Pool } from 'pg';
 import type { Config } from '../config.js';
 import { invalidField, validationFailed } from '../http.js';
+import { ACTION_SNOOZE_MINUTES, InvalidActionTokenError, verifyActionToken } from './action-token.js';
 import {
   completeReminder,
   createReminder,
@@ -13,6 +14,7 @@ import {
   type RepoContext,
 } from './repository.js';
 import {
+  actionBody,
   createBody,
   decodeCursor,
   isUuid,
@@ -91,4 +93,33 @@ export const reminderRoutes: FastifyPluginAsync<{ config: Config; pool: Pool }> 
     }
     return result;
   });
+
+  // Ações da notificação: o service worker não tem cookie nem CSRF com o app fechado.
+  // A autorização é o token assinado (24 h, só adiar e concluir, só aquele lembrete).
+  app.post(
+    '/actions',
+    { config: { rateLimit: { limit: 30, windowMs: 60_000, by: 'ip' } } },
+    async (request, reply) => {
+      const body = actionBody.safeParse(request.body);
+      if (!body.success) return validationFailed(reply, body.error);
+
+      const now = new Date();
+      let claims;
+      try {
+        claims = verifyActionToken(config.jwtSecret, body.data.token, now);
+      } catch (err) {
+        if (!(err instanceof InvalidActionTokenError)) throw err;
+        return reply.code(401).send({ message: 'Ação expirada. Abra o lembra.' });
+      }
+
+      if (body.data.action === 'complete') {
+        const done = await completeReminder(ctx, claims.userId, claims.reminderId, now);
+        return done ?? notFound(reply);
+      }
+      const result = await snoozeReminder(ctx, claims.userId, claims.reminderId, ACTION_SNOOZE_MINUTES, now);
+      if (result === null) return notFound(reply);
+      if (result === 'conflict') return reply.code(409).send({ message: 'Este lembrete já foi concluído.' });
+      return result;
+    },
+  );
 };

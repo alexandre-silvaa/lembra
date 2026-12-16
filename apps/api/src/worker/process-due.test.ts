@@ -3,9 +3,11 @@ import { decryptField, encryptField, generateDataKey, wrapKey } from '../crypto/
 import { setupTestDb, type TestDb } from '../db/test-db.js';
 import type { PushPayload, PushResult, PushSender } from '../push/sender.js';
 import type { Recurrence } from '../reminders/recurrence.js';
+import { verifyActionToken } from '../reminders/action-token.js';
 import { processDueReminders, type ProcessDeps } from './process-due.js';
 
 const master = Buffer.alloc(32, 7);
+const ACTION_SECRET = 'segredo-de-teste-com-mais-de-32-caracteres';
 const TZ = 'America/Sao_Paulo';
 const T0 = new Date('2026-12-14T15:00:00Z'); // 12:00 em São Paulo
 const sec = (n: number) => new Date(T0.getTime() + n * 1000);
@@ -34,6 +36,7 @@ class FakeSender implements PushSender {
 const deps = (sender: PushSender, extra: Partial<ProcessDeps> = {}): ProcessDeps => ({
   pool: db.workerPool,
   masterKey: master,
+  actionSecret: ACTION_SECRET,
   sender,
   now: () => clock,
   log: {
@@ -127,7 +130,10 @@ describe('envio', () => {
 
     expect(result).toEqual({ sent: 1, retried: 0, failed: 0 });
     expect(sender.calls).toHaveLength(1);
-    expect(sender.calls[0]!.payload).toEqual({
+    const { actionToken, ...rest } = sender.calls[0]!.payload;
+    // o token carrega o usuário e o lembrete certos, assinado com o segredo de ações
+    expect(verifyActionToken(ACTION_SECRET, actionToken, clock)).toEqual({ userId: u.id, reminderId: id });
+    expect(rest).toEqual({
       reminderId: id,
       title: 'Dentista 🦷',
       body: 'Agora, às 12:00',
