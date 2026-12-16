@@ -51,8 +51,9 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
+    testTimeout: 20000, // jsdom + userEvent.type em máquina carregada (Windows) passa dos 5 s padrão sem haver defeito
     setupFiles: './src/test/setup.ts',
-    css: false,
+    css: { include: /shared\/styles\/index\.css/ }, // só o index.css é lido (contrast.test confere os tokens); o resto do CSS fica de fora
     // Sem o plugin PWA nos testes, o módulo virtual vira este stub.
     alias: { 'virtual:pwa-register/react': fileURLToPath(new URL('./src/test/pwa-register-stub.ts', import.meta.url)) },
   },

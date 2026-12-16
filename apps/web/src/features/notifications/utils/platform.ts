@@ -7,7 +7,8 @@ export function isIos(ua: string = navigator.userAgent): boolean {
 /** App aberto pelo ícone da tela de início (instalado), não pelo navegador. */
 export function isStandalone(): boolean {
   const iosFlag = (navigator as Navigator & { standalone?: boolean }).standalone === true;
-  return iosFlag || window.matchMedia('(display-mode: standalone)').matches;
+  const displayMode = typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches;
+  return iosFlag || displayMode;
 }
 
 export function supportsPush(): boolean {

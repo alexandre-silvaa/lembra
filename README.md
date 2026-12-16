@@ -7,13 +7,14 @@ Lembretes pessoais com notificação no celular e no computador. É um PWA multi
 | Parte | Situação |
 |---|---|
 | API e worker (`apps/api`) | pronta, com testes contra Postgres e Redis reais |
-| Front-end PWA (`apps/web`) | a fazer (plano 2) |
+| Front-end PWA (`apps/web`) | pronto (plano 2); falta o token de ação na API (tarefa 1) para os botões da notificação |
 | Implantação na VM da Oracle (Caddy, Compose de produção, backup, runbook) | a fazer (plano 3) |
 
 ## Estrutura
 
 ```
 apps/api/                       API (Fastify) e worker de envio, no mesmo pacote
+apps/web/                       front-end PWA (React + Vite)
 docs/superpowers/specs/         design do projeto
 docs/superpowers/plans/         planos de implementação
 docker-compose.dev.yml          Postgres 16 e Redis 7 para desenvolvimento e testes
@@ -37,10 +38,12 @@ O passo a passo para rodar a API e o worker, as variáveis de ambiente, as rotas
 |---|---|
 | `npm run verify` | lint, typecheck e testes (precisa do Postgres e do Redis de desenvolvimento no ar) |
 | `npm run test:docker` | os mesmos testes dentro de um contêiner, para ambientes que bloqueiam binários não assinados |
-| `npm run build` | compila a API para `apps/api/dist` |
+| `npm run dev -w apps/web` | front-end em desenvolvimento (precisa da API no ar) |
+| `npm run build` | compila a API (`apps/api/dist`) e o front-end (`apps/web/dist`) |
 | `npm run docker:build` | constrói a imagem `lembra-api` (API e worker) |
 
 ## Documentos
 
 - Design: [`docs/superpowers/specs/2026-12-14-lembra-design.md`](docs/superpowers/specs/2026-12-14-lembra-design.md)
+- Front-end: [`apps/web/README.md`](apps/web/README.md); checklist em aparelhos: [`docs/superpowers/plans/2026-12-15-lembra-web-device-checklist.md`](docs/superpowers/plans/2026-12-15-lembra-web-device-checklist.md)
 - Plano 1 (API e worker): [`docs/superpowers/plans/2026-12-14-lembra-api.md`](docs/superpowers/plans/2026-12-14-lembra-api.md)

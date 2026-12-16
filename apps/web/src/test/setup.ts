@@ -1,8 +1,11 @@
 import '@testing-library/jest-dom/vitest';
 import 'fake-indexeddb/auto';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { clear } from 'idb-keyval';
 import { server } from './server';
+
+// Os testes de rota montam o app inteiro; com a suíte em paralelo o 1 s padrão de findBy/waitFor estoura sem haver defeito.
+configure({ asyncUtilTimeout: 10000 });
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 
