@@ -1,6 +1,7 @@
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { createQueryClient } from '@/app/query-client';
+import { LayoutContext } from '@/shared/context/layout/layout-context';
 import { SessionContext } from '@/features/auth/session/session-context';
 import type { ISession } from '@/features/auth/session/types';
 
@@ -17,10 +18,13 @@ export function createWrapper({ userId = 'u1', client }: Options = {}) {
     register: async () => undefined,
     logout: async () => undefined,
   };
+  const layout = { loading: false, toasts: [], setLoading: () => undefined, notify, dismiss: () => undefined };
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={queryClient}>
-      <SessionContext value={session}>{children}</SessionContext>
-    </QueryClientProvider>
+    <LayoutContext value={layout}>
+      <QueryClientProvider client={queryClient}>
+        <SessionContext value={session}>{children}</SessionContext>
+      </QueryClientProvider>
+    </LayoutContext>
   );
   return { wrapper, queryClient, notify };
 }
