@@ -27,8 +27,8 @@ describe('token de ação', () => {
 
   it('token com um caractere alterado é recusado', () => {
     const token = signActionToken(SECRET, claims, NOW);
-    const last = token.slice(-1);
-    const tampered = token.slice(0, -1) + (last === 'A' ? 'B' : 'A');
+    const signature = token.lastIndexOf('.') + 1; // o último caractere tem bits que o base64url ignora
+    const tampered = token.slice(0, signature) + (token[signature] === 'A' ? 'B' : 'A') + token.slice(signature + 1);
     expect(() => verifyActionToken(SECRET, tampered, NOW)).toThrow(InvalidActionTokenError);
   });
 

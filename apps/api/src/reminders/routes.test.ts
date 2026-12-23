@@ -476,7 +476,9 @@ describe('POST /actions (ações da notificação, sem cookie e sem CSRF)', () =
   it('token adulterado ou vencido dá 401 com a mensagem do app', async () => {
     const { body } = await create(ana);
     const good = tokenFor(ana.id, body.id);
-    const tampered = good.slice(0, -1) + (good.endsWith('A') ? 'B' : 'A');
+    // Troca o primeiro caractere da assinatura: o último tem bits que o base64url ignora, e a troca poderia não mudar nada.
+    const signature = good.lastIndexOf('.') + 1;
+    const tampered = good.slice(0, signature) + (good[signature] === 'A' ? 'B' : 'A') + good.slice(signature + 1);
     const expired = tokenFor(ana.id, body.id, new Date(Date.now() - 25 * 60 * 60_000));
     for (const token of [tampered, expired, 'lixo']) {
       const res = await act(token, 'complete');
