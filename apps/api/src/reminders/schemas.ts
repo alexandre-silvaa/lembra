@@ -1,6 +1,6 @@
-import { IANAZone } from 'luxon';
+import { DateTime, IANAZone } from 'luxon';
 import { z } from 'zod';
-import { calendarFreq } from './recurrence.js';
+import { calendarFreq, everyMinutesSchema, windowSchema } from './recurrence.js';
 
 export const MAX_TITLE_CHARS = 200;
 export const MAX_NOTE_CHARS = 2000;
@@ -31,8 +31,24 @@ const timezone = z
   .max(64)
   .refine((tz) => IANAZone.isValidZone(tz));
 
-// O cliente só escolhe a frequência; o servidor fixa o dia e o horário local da série.
-const recurrenceInput = z.object({ freq: calendarFreq });
+// O cliente escolhe como repete e quando termina; o servidor fixa o dia, o horário local e o instante do término.
+const end = z
+  .discriminatedUnion('type', [
+    z.object({ type: z.literal('days'), days: z.number().int().min(1).max(365) }),
+    z.object({
+      type: z.literal('date'),
+      date: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/)
+        .refine((d) => DateTime.fromISO(d).isValid),
+    }),
+  ])
+  .nullish();
+
+const recurrenceInput = z.discriminatedUnion('freq', [
+  z.object({ freq: calendarFreq, end }),
+  z.object({ freq: z.literal('interval'), everyMinutes: everyMinutesSchema, window: windowSchema.nullish(), end }),
+]);
 
 export const createBody = z.object({
   title,

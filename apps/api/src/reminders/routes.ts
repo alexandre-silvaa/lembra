@@ -24,6 +24,7 @@ import {
   patchBody,
   snoozeBody,
 } from './schemas.js';
+import { InvalidScheduleError } from './schedule.js';
 
 const notFound = (reply: FastifyReply) => reply.code(404).send({ message: 'Lembrete não encontrado.' });
 const isPast = (dueAt: Date, now: Date) => dueAt.getTime() < now.getTime() - PAST_TOLERANCE_MS;
@@ -39,7 +40,12 @@ export const reminderRoutes: FastifyPluginAsync<{ config: Config; pool: Pool }> 
     const body = createBody.safeParse(request.body);
     if (!body.success) return validationFailed(reply, body.error);
     if (isPast(body.data.dueAt, new Date())) return reply.code(422).send({ message: PAST_MESSAGE });
-    return reply.code(201).send(await createReminder(ctx, request.userId, body.data));
+    try {
+      return reply.code(201).send(await createReminder(ctx, request.userId, body.data));
+    } catch (err) {
+      if (err instanceof InvalidScheduleError) return reply.code(422).send({ message: err.message });
+      throw err;
+    }
   });
 
   app.get('/reminders', auth, async (request, reply) => {
@@ -66,8 +72,13 @@ export const reminderRoutes: FastifyPluginAsync<{ config: Config; pool: Pool }> 
     if (body.data.dueAt && isPast(body.data.dueAt, new Date())) {
       return reply.code(422).send({ message: PAST_MESSAGE });
     }
-    const reminder = await updateReminder(ctx, request.userId, request.params.id, body.data);
-    return reminder ?? notFound(reply);
+    try {
+      const reminder = await updateReminder(ctx, request.userId, request.params.id, body.data);
+      return reminder ?? notFound(reply);
+    } catch (err) {
+      if (err instanceof InvalidScheduleError) return reply.code(422).send({ message: err.message });
+      throw err;
+    }
   });
 
   app.delete<{ Params: { id: string } }>('/reminders/:id', auth, async (request, reply) => {

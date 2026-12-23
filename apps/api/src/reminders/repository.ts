@@ -1,8 +1,8 @@
-import { DateTime } from 'luxon';
 import type { Pool, PoolClient } from 'pg';
 import { decryptField, encryptField, unwrapKey } from '../crypto/field.js';
 import { withUser } from '../db/pool.js';
-import { nextOccurrenceAfter, type CalendarFreq, type Recurrence } from './recurrence.js';
+import { nextOccurrenceAfter, type Recurrence } from './recurrence.js';
+import { anchored, assertEndsAfter, assertInsideWindow, buildRecurrence, type RecurrenceInput } from './schedule.js';
 import { continueSeries } from './series.js';
 import { encodeCursor, type Cursor } from './schemas.js';
 
@@ -63,25 +63,23 @@ function toDto(row: Row, key: Buffer): ReminderDto {
   };
 }
 
-/** Fixa o dia (no mensal) e o horário local da série a partir da primeira ocorrência. */
-function anchored(freq: CalendarFreq, firstDue: Date, timezone: string): Recurrence {
-  const local = DateTime.fromJSDate(firstDue, { zone: timezone });
-  const anchorTime = local.toFormat('HH:mm');
-  return freq === 'monthly' ? { freq, anchorDay: local.day, anchorTime } : { freq, anchorTime };
-}
-
 export type CreateInput = {
   title: string;
   note?: string | null | undefined;
   dueAt: Date;
   timezone: string;
-  recurrence?: { freq: CalendarFreq } | null | undefined;
+  recurrence?: RecurrenceInput | null | undefined;
 };
 
+/** Lança InvalidScheduleError se a repetição não combina com o horário. */
 export async function createReminder(ctx: RepoContext, userId: string, input: CreateInput): Promise<ReminderDto> {
+  const recurrence = input.recurrence ? buildRecurrence(input.recurrence, input.dueAt, input.timezone) : null;
+  if (recurrence) {
+    assertEndsAfter(recurrence, input.dueAt);
+    assertInsideWindow(recurrence, input.dueAt, input.timezone);
+  }
   return withUser(ctx.pool, userId, async (client) => {
     const key = await userDataKey(client, ctx.masterKey, userId);
-    const recurrence = input.recurrence ? anchored(input.recurrence.freq, input.dueAt, input.timezone) : null;
     const r = await client.query<Row>(
       `insert into reminders (user_id, title_enc, note_enc, due_at, timezone, recurrence, notify_at)
        values ($1, $2, $3, $4, $5, $6::jsonb, $4)
@@ -150,14 +148,75 @@ export type PatchInput = {
   note?: string | null;
   dueAt?: Date;
   timezone?: string;
-  recurrence?: { freq: CalendarFreq } | null;
+  recurrence?: RecurrenceInput | null;
 };
+
+/** A repetição depois da edição. O que a pessoa não mudou (término, dia e horário fixados) é mantido. */
+function editedRecurrence(row: Row, patch: PatchInput, dueAt: Date, timezone: string): Recurrence | null {
+  const current = row.recurrence;
+  const moved = patch.dueAt !== undefined || patch.timezone !== undefined;
+  if (patch.recurrence === null) return null;
+  if (patch.recurrence === undefined) {
+    if (!current || current.freq === 'interval' || !moved) return current;
+    return anchored(current.freq, dueAt, timezone, current.until);
+  }
+  const next = buildRecurrence(patch.recurrence, dueAt, timezone, current);
+  if (moved || next.freq === 'interval' || next.freq !== current?.freq) return next;
+  // Só o término mudou: um mensal do dia 31 editado em fevereiro não pode virar dia 28.
+  return { ...next, anchorDay: current.anchorDay ?? next.anchorDay, anchorTime: current.anchorTime ?? next.anchorTime };
+}
+
+/**
+ * A recorrência é da série, não da linha: editar uma ocorrência tem que valer para a próxima pendente,
+ * senão "não repetir" continuaria disparando e um intervalo novo só valeria um aviso depois.
+ */
+async function syncSeries(
+  client: PoolClient,
+  row: Row & { user_id: string },
+  previous: Recurrence | null,
+  patch: PatchInput,
+  now: Date,
+): Promise<void> {
+  const { recurrence } = row;
+  const reschedule = patch.dueAt !== undefined;
+  const interval = recurrence?.freq === 'interval' || previous?.freq === 'interval';
+  if (patch.recurrence === undefined && !(interval && reschedule)) return;
+
+  const others = "series_id = $1 and id <> $2 and status = 'pending'";
+  // No intervalo os horários dependem da ocorrência editada: a pendente é refeita, não ajustada.
+  if (!recurrence || interval) {
+    await client.query(`delete from reminders where ${others}`, [row.series_id, row.id]);
+  } else {
+    const siblings = await client.query<{ id: string; due_at: Date }>(
+      `select id, due_at from reminders where ${others} for update`,
+      [row.series_id, row.id],
+    );
+    for (const sibling of siblings.rows) {
+      if (recurrence.until && sibling.due_at >= new Date(recurrence.until)) {
+        await client.query('delete from reminders where id = $1', [sibling.id]);
+        continue;
+      }
+      const same = previous?.freq === recurrence.freq;
+      await client.query('update reminders set recurrence = $2::jsonb, updated_at = now() where id = $1', [
+        sibling.id,
+        JSON.stringify(same ? recurrence : anchored(recurrence.freq, sibling.due_at, row.timezone, recurrence.until)),
+      ]);
+    }
+  }
+
+  // Uma ocorrência já enviada não passa mais pelo worker: se a série não tem próxima, ela nasce aqui.
+  if (recurrence && row.status !== 'pending') {
+    const next = nextOccurrenceAfter(row.due_at, row.timezone, recurrence, now);
+    if (next) await continueSeries(client, row, next);
+  }
+}
 
 export async function updateReminder(
   ctx: RepoContext,
   userId: string,
   id: string,
   patch: PatchInput,
+  now: Date = new Date(),
 ): Promise<ReminderDto | null> {
   return withUser(ctx.pool, userId, async (client) => {
     const found = await client.query<Row>(`select ${COLUMNS} from reminders where id = $1 for update`, [id]);
@@ -167,11 +226,13 @@ export async function updateReminder(
 
     const dueAt = patch.dueAt ?? row.due_at;
     const timezone = patch.timezone ?? row.timezone;
-    const freq = (patch.recurrence === undefined ? row.recurrence?.freq : patch.recurrence?.freq) as CalendarFreq | undefined;
-    const schedulingChanged =
-      patch.dueAt !== undefined || patch.timezone !== undefined || patch.recurrence !== undefined;
-    const recurrence = !freq ? null : schedulingChanged ? anchored(freq, dueAt, timezone) : row.recurrence;
     const reschedule = patch.dueAt !== undefined;
+    const recurrence = editedRecurrence(row, patch, dueAt, timezone);
+    if (recurrence && (reschedule || patch.timezone !== undefined || patch.recurrence !== undefined)) {
+      assertEndsAfter(recurrence, dueAt);
+      // Um aviso que já saiu pode ficar fora da faixa nova: ela vale a partir do próximo.
+      if (reschedule || row.status === 'pending') assertInsideWindow(recurrence, dueAt, timezone);
+    }
 
     const noteEnc =
       patch.note === undefined ? row.note_enc : patch.note === null ? null : encryptField(key, patch.note);
@@ -197,27 +258,7 @@ export async function updateReminder(
       ],
     );
 
-    // A recorrência é da série, não da linha: editar uma ocorrência já enviada tem que valer para a
-    // próxima pendente, senão "não repetir" continuaria disparando.
-    if (patch.recurrence !== undefined) {
-      if (!freq) {
-        await client.query("delete from reminders where series_id = $1 and id <> $2 and status = 'pending'", [
-          row.series_id,
-          id,
-        ]);
-      } else {
-        const siblings = await client.query<{ id: string; due_at: Date }>(
-          "select id, due_at from reminders where series_id = $1 and id <> $2 and status = 'pending' for update",
-          [row.series_id, id],
-        );
-        for (const sibling of siblings.rows) {
-          await client.query('update reminders set recurrence = $2::jsonb, updated_at = now() where id = $1', [
-            sibling.id,
-            JSON.stringify(anchored(freq, sibling.due_at, timezone)),
-          ]);
-        }
-      }
-    }
+    await syncSeries(client, { ...r.rows[0]!, user_id: userId }, row.recurrence, patch, now);
     return toDto(r.rows[0]!, key);
   });
 }

@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { Redis } from 'ioredis';
+import { DateTime } from 'luxon';
 import { Writable } from 'node:stream';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
@@ -262,6 +263,162 @@ describe('repetição por intervalo, concluir', () => {
     await setRecurrence(body.id, { freq: 'interval', everyMinutes: 360, until });
     expect((await call(ana, 'POST', `/reminders/${body.id}/complete`)).statusCode).toBe(200);
     expect(await pendingDue()).toEqual([]);
+  });
+});
+
+describe('repetição por intervalo, criar', () => {
+  const WINDOW_ERROR = 'O primeiro aviso precisa estar dentro da faixa de horário.';
+  const END_ERROR = 'O término precisa ser depois do primeiro aviso.';
+  const interval = (extra: object = {}) => ({ freq: 'interval', everyMinutes: 360, ...extra });
+  const localDay = (iso: string, days = 0) =>
+    DateTime.fromISO(iso, { zone: 'America/Sao_Paulo' }).plus({ days }).toISODate()!;
+  const at = (hour: number) =>
+    DateTime.now().setZone('America/Sao_Paulo').plus({ days: 1 }).set({ hour, minute: 0, second: 0, millisecond: 0 }).toUTC().toISO()!;
+
+  it('a cada 6 horas por 7 dias: guarda o intervalo e o término', async () => {
+    const { res, body } = await create(ana, { recurrence: interval({ end: { type: 'days', days: 7 } }) });
+    expect(res.statusCode).toBe(201);
+    expect(body.recurrence).toEqual({
+      freq: 'interval',
+      everyMinutes: 360,
+      until: new Date(new Date(body.dueAt).getTime() + 7 * 24 * 3_600_000).toISOString(),
+    });
+  });
+
+  it('com faixa e sem término; todo dia também aceita término', async () => {
+    const window = { start: '08:00', end: '22:00' };
+    const a = await create(ana, { dueAt: at(10), recurrence: interval({ window, end: null }) });
+    expect(a.body.recurrence).toEqual({ freq: 'interval', everyMinutes: 360, window });
+    const b = await create(ana, { dueAt: at(10), recurrence: { freq: 'daily', end: { type: 'days', days: 10 } } });
+    expect(b.body.recurrence).toMatchObject({ freq: 'daily', anchorTime: '10:00', until: expect.any(String) });
+  });
+
+  it.each([
+    ['14 minutos', { everyMinutes: 14 }],
+    ['1441 minutos', { everyMinutes: 1441 }],
+    ['minutos quebrados', { everyMinutes: 90.5 }],
+    ['0 dias', { end: { type: 'days', days: 0 } }],
+    ['366 dias', { end: { type: 'days', days: 366 } }],
+    ['faixa invertida', { window: { start: '22:00', end: '08:00' } }],
+    ['faixa de um instante', { window: { start: '08:00', end: '08:00' } }],
+    ['data que não existe', { end: { type: 'date', date: '2027-02-30' } }],
+  ])('%s dá 422', async (_name, extra) => {
+    expect((await create(ana, { recurrence: interval(extra) })).res.statusCode).toBe(422);
+  });
+
+  it('primeiro aviso fora da faixa e término antes do aviso dão 422 com a mensagem certa', async () => {
+    const out = await create(ana, { dueAt: at(6), recurrence: interval({ window: { start: '08:00', end: '22:00' } }) });
+    expect([out.res.statusCode, out.body.message]).toEqual([422, WINDOW_ERROR]);
+    const early = await create(ana, { dueAt: at(10), recurrence: interval({ end: { type: 'date', date: localDay(at(10), -1) } }) });
+    expect([early.res.statusCode, early.body.message]).toEqual([422, END_ERROR]);
+  });
+
+  it('término em data: o próprio dia vale, 366 dias depois vale, 367 não', async () => {
+    const end = (days: number) => interval({ end: { type: 'date', date: localDay(at(10), days) } });
+    expect((await create(ana, { dueAt: at(10), recurrence: end(0) })).res.statusCode).toBe(201);
+    expect((await create(ana, { dueAt: at(10), recurrence: end(366) })).res.statusCode).toBe(201);
+    expect((await create(ana, { dueAt: at(10), recurrence: end(367) })).res.statusCode).toBe(422);
+  });
+});
+
+describe('repetição por intervalo, editar', () => {
+  const HOUR = 3_600_000;
+  const patch = (id: string, payload: object, who = ana) => call(who, 'PATCH', `/reminders/${id}`, payload);
+  const pending = async () =>
+    (await db.adminPool.query("select id, due_at, notify_at, recurrence from reminders where status = 'pending' order by due_at")).rows;
+  const every6h = { freq: 'interval', everyMinutes: 360, end: { type: 'days', days: 7 } };
+
+  /** Uma ocorrência enviada há 1 hora e a próxima, pendente, daqui a 5. */
+  async function sentSeries(recurrence: object = every6h) {
+    const { body } = await create(ana, { recurrence });
+    const due = new Date(Date.now() - HOUR);
+    await db.adminPool.query(`update reminders set status = 'sent', due_at = $2, notify_at = $2 where id = $1`, [body.id, due]);
+    const next = await db.adminPool.query(
+      `insert into reminders (user_id, series_id, title_enc, due_at, timezone, recurrence, notify_at)
+       select user_id, series_id, title_enc, $2, timezone, recurrence, $2 from reminders where id = $1 returning id`,
+      [body.id, new Date(due.getTime() + 6 * HOUR)],
+    );
+    return { id: body.id as string, nextId: next.rows[0].id as string, due, until: body.recurrence.until as string };
+  }
+
+  it('mudar só o título mantém intervalo, faixa e término', async () => {
+    const { body } = await create(ana, { recurrence: every6h });
+    expect((await patch(body.id, { title: 'Outro' })).json().recurrence).toEqual(body.recurrence);
+  });
+
+  it('mudar o intervalo sem mandar o término mantém o término; null tira', async () => {
+    const { body } = await create(ana, { recurrence: every6h });
+    const kept = (await patch(body.id, { recurrence: { freq: 'interval', everyMinutes: 240 } })).json();
+    expect(kept.recurrence).toEqual({ freq: 'interval', everyMinutes: 240, until: body.recurrence.until });
+    const cleared = (await patch(body.id, { recurrence: { freq: 'interval', everyMinutes: 240, end: null } })).json();
+    expect(cleared.recurrence).toEqual({ freq: 'interval', everyMinutes: 240 });
+  });
+
+  it('mudar só o horário mantém o término; no término ou depois dele dá 422 e nada muda', async () => {
+    const { body } = await create(ana, { recurrence: every6h });
+    expect((await patch(body.id, { dueAt: future(120) })).json().recurrence.until).toBe(body.recurrence.until);
+    const res = await patch(body.id, { title: 'Não salva', dueAt: body.recurrence.until });
+    expect([res.statusCode, res.json().message]).toEqual([422, 'O término precisa ser depois do primeiro aviso.']);
+    expect((await call(ana, 'GET', `/reminders/${body.id}`)).json().title).toBe('Dentista');
+  });
+
+  it('mudar o intervalo de um aviso enviado recalcula a próxima pendente', async () => {
+    const s = await sentSeries();
+    await patch(s.id, { recurrence: { freq: 'interval', everyMinutes: 240 } });
+    const rows = await pending();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].due_at.getTime()).toBe(s.due.getTime() + 4 * HOUR);
+    expect(rows[0].notify_at).toEqual(rows[0].due_at);
+    expect(rows[0].recurrence).toEqual({ freq: 'interval', everyMinutes: 240, until: s.until });
+  });
+
+  it('término antes da próxima pendente encerra a série', async () => {
+    const s = await sentSeries({ freq: 'interval', everyMinutes: 1440 });
+    await db.adminPool.query('update reminders set due_at = $2, notify_at = $2 where id = $1', [s.nextId, new Date(s.due.getTime() + 24 * HOUR)]);
+    const res = await patch(s.id, { recurrence: { freq: 'interval', everyMinutes: 1440, end: { type: 'days', days: 1 } } });
+    expect(res.statusCode).toBe(200);
+    expect(await pending()).toEqual([]);
+  });
+
+  it.each([
+    ['intervalo', { freq: 'interval', everyMinutes: 360 }],
+    ['todo dia', { freq: 'daily' }],
+  ])('estender uma série encerrada cria a próxima (%s)', async (_name, recurrence) => {
+    const s = await sentSeries(recurrence);
+    await db.adminPool.query('delete from reminders where id = $1', [s.nextId]);
+    await patch(s.id, { recurrence: { ...recurrence, end: null } });
+    const rows = await pending();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].due_at.getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it('reagendar um aviso enviado do intervalo não deixa duas pendentes', async () => {
+    const s = await sentSeries();
+    await patch(s.id, { dueAt: future(30) });
+    expect((await pending()).map((r) => r.id)).toEqual([s.id]);
+  });
+
+  it('pôr uma faixa num aviso já enviado fora dela vale para o próximo', async () => {
+    const s = await sentSeries();
+    const local = DateTime.fromJSDate(s.due, { zone: 'America/Sao_Paulo' });
+    const window = local.hour < 12 ? { start: '20:00', end: '22:00' } : { start: '02:00', end: '04:00' };
+    expect((await patch(s.id, { recurrence: { freq: 'interval', everyMinutes: 60, window } })).statusCode).toBe(200);
+    const [next] = await pending();
+    expect(DateTime.fromJSDate(next.due_at, { zone: 'America/Sao_Paulo' }).toFormat('HH:mm')).toBe(window.start);
+  });
+
+  it('mudar só o término de um mensal do dia 31 não perde o dia fixado', async () => {
+    const { body } = await create(ana, { recurrence: { freq: 'monthly' } });
+    await db.adminPool.query(`update reminders set recurrence = jsonb_set(recurrence, '{anchorDay}', '31') where id = $1`, [body.id]);
+    const res = await patch(body.id, { recurrence: { freq: 'monthly', end: { type: 'days', days: 90 } } });
+    expect(res.json().recurrence).toMatchObject({ anchorDay: 31, until: expect.any(String) });
+  });
+
+  it('usuário B não altera a série de A', async () => {
+    const s = await sentSeries();
+    const before = await pending();
+    expect((await patch(s.id, { recurrence: { freq: 'interval', everyMinutes: 60 } }, bia)).statusCode).toBe(404);
+    expect(await pending()).toEqual(before);
   });
 });
 

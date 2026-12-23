@@ -95,13 +95,28 @@ Tudo em JSON. Rotas "com sessão" exigem o cookie `access`; as que alteram dados
 | `POST /auth/refresh` | só CSRF | renova a sessão (rotação do refresh) |
 | `POST /auth/logout` | só CSRF | encerra a sessão e apaga os cookies (`204`). Corpo opcional `{ endpoint }`: desassocia esse aparelho de push do usuário que sai (aparelho compartilhado) |
 | `GET /me` | sim | `{ id, email, timezone }` |
-| `POST /reminders` | sim | cria `{ title, note?, dueAt, timezone, recurrence?: { freq } }` |
+| `POST /reminders` | sim | cria `{ title, note?, dueAt, timezone, recurrence? }` (ver "Repetição") |
 | `GET /reminders?status=pending\|history&cursor=&limit=` | sim | lista paginada: `pending` traz `pending` e `sent`; `history` traz `done`, `failed` e `cancelled` |
 | `GET /reminders/:id` · `PATCH` · `DELETE` | sim | lê, altera (mudar `dueAt` reagenda) e apaga. A recorrência é da série: mudá-la numa ocorrência vale para a próxima pendente, e `recurrence: null` encerra a série |
 | `POST /reminders/:id/complete` | sim | conclui (uma série recorrente continua) |
 | `POST /reminders/:id/snooze` | sim | `{ minutes: 1..1440 }`: volta a `pending` mais tarde |
 | `GET /push/vapid-public-key` | sim | `{ publicKey }` |
 | `POST /push/subscriptions` · `DELETE` | sim | registra e remove um aparelho (máximo de 10 por usuário) |
+
+### Repetição
+
+`recurrence` é `null` (não repete) ou uma destas formas:
+
+```jsonc
+{ "freq": "daily" } // ou "weekly", "monthly"
+// a cada 6 horas, por 7 dias (28 avisos), só entre 8:00 e 22:00
+{ "freq": "interval", "everyMinutes": 360, "window": { "start": "08:00", "end": "22:00" }, "end": { "type": "days", "days": 7 } }
+```
+
+- `everyMinutes`: 15 a 1440. `window` é opcional, no fuso do lembrete, e não atravessa a meia-noite; a contagem recomeça todo dia no início da faixa.
+- `end` vale para todas as formas: `{ type: 'days', days: 1..365 }`, `{ type: 'date', date: 'YYYY-MM-DD' }` (o dia inteiro conta, até 366 dias depois) ou `null` (nunca). No `PATCH`, omitir `end` mantém o término atual.
+- A resposta traz o término resolvido em `recurrence.until` (instante exclusivo).
+- No intervalo, enviar um aviso marca o anterior não concluído como `cancelled`.
 
 Erros: `401` sem sessão válida, `403` sem CSRF, `404` para recurso inexistente **ou de outro usuário**, `422 { message, issues: [{ path, code }] }` para dados inválidos (sem repetir o valor enviado), `429` com `Retry-After`, `503` se o Redis cair numa rota de `/auth`.
 
