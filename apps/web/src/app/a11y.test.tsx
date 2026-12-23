@@ -55,7 +55,10 @@ describe.each(SCREENS)('tela %s', (_name, path, authed) => {
 
   it('Tab percorre os controles na ordem visual (a do DOM, sem tabindex positivo)', async () => {
     await open();
-    await waitFor(() => expect(document.querySelectorAll(FOCUSABLE).length).toBeGreaterThan(0));
+    await waitFor(() => {
+      expect(document.querySelectorAll(FOCUSABLE).length).toBeGreaterThan(0);
+      expect(document.querySelector('[aria-busy="true"]')).toBeNull(); // a lista ainda carregando mudaria os controles no meio do teste
+    });
     expect(document.querySelector('[tabindex]:not([tabindex="0"]):not([tabindex="-1"])')).toBeNull();
     const expected = [...document.querySelectorAll<HTMLElement>(FOCUSABLE)];
     const visited: HTMLElement[] = [];
