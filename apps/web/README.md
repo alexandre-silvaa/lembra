@@ -12,7 +12,7 @@ npm run verify -w apps/web  # lint, tipos e testes
 npm run build -w apps/web   # dist/ com sw.js e manifest.webmanifest
 ```
 
-**Notificações no desktop:** no Chrome, `localhost` conta como contexto seguro, então Configurações > Ativar notificações funciona sem HTTPS. No celular o HTTPS é obrigatório (plano 3). O service worker só existe no build; para testar o push em desenvolvimento use `npm run build -w apps/web` e `npx vite preview`.
+**Notificações no desktop:** no Chrome, `localhost` conta como contexto seguro, então Configurações > Ativar notificações funciona sem HTTPS. No celular o HTTPS é obrigatório (plano 4). O service worker só existe no build; para testar o push em desenvolvimento use `npm run build -w apps/web` e `npx vite preview`.
 
 Os ícones PNG saem dos SVGs em `src/shared/assets` por `node scripts/generate-icons.mjs` (rode só ao mudar os SVGs).
 
@@ -35,4 +35,8 @@ Padrão do Manual de Arquitetura v3: container sem HTML, presentation sem estado
 - **Cache offline por usuário.** Os lembretes já carregados ficam no IndexedDB (7 dias), numa chave por usuário, e são apagados no logout ou quando a sessão expira. O último usuário também fica guardado (id, e-mail, fuso; sem token) para abrir offline.
 - **Texto em claro neste aparelho.** O cache guarda títulos e notas **sem cifrar** no IndexedDB do navegador, porque o navegador não tem onde guardar uma chave que o próprio app não leia. Em aparelho compartilhado, quem tiver acesso ao perfil do navegador e à conta do sistema pode ler o que estava em cache. Por isso Sair apaga cache, sessão salva e assinatura de push; em aparelho alheio, use sempre Sair.
 - **iPhone.** Push só existe com o app instalado na Tela de Início (iOS 16.4+). Fora disso o app mostra o guia de instalação e nunca chama `Notification.requestPermission`; a permissão só é pedida por toque do usuário.
+- **Duas visões do dia.** A tela inicial mostra a régua do dia (a distância entre os lembretes é o tempo entre eles; vertical no celular, horizontal a partir de 900 px) ou os períodos (manhã, tarde e noite). A escolha fica no aparelho (`localStorage`, chave `lembra:day-view`), não na conta.
+- **Prévia da repetição.** O formulário calcula os próximos avisos, o total e o último sem ir à API. `utils/occurrences.ts` repete a regra de `apps/api/src/reminders/recurrence.ts`, e `occurrences.test.ts` roda os mesmos casos (`recurrence-cases.json`): mudou a regra lá, o teste quebra aqui. Quem decide é sempre a API.
+- **Data e hora.** Seletor próprio (`shared/components/date-time-field`), sempre no fuso do lembrete e navegável pelo teclado.
+- **Aba sempre atual.** O service worker avisa as abas abertas quando chega um push ou quando uma ação da notificação dá certo, e a lista se atualiza.
 - **Tema.** Claro e escuro pelo sistema; os contrastes AA são conferidos por `contrast.test.ts` (muda-se o token, nunca o limite do teste).

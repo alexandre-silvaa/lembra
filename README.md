@@ -1,14 +1,14 @@
 # Lembra
 
-Lembretes pessoais com notificação no celular e no computador. É um PWA multiusuário: cada pessoa cria a própria conta, cadastra lembretes (únicos ou recorrentes) e recebe um push na hora certa, mesmo com o app fechado. A segurança é o destaque do projeto: senhas com argon2id, sessão em cookies, limite de requisições, isolamento por usuário no banco e texto dos lembretes cifrado.
+Lembretes pessoais com notificação no celular e no computador. É um PWA multiusuário: cada pessoa cria a própria conta, cadastra lembretes (únicos, diários, semanais, mensais ou a cada algumas horas, com ou sem término) e recebe um push na hora certa, mesmo com o app fechado. A segurança é o destaque do projeto: senhas com argon2id, sessão em cookies, limite de requisições, isolamento por usuário no banco e texto dos lembretes cifrado.
 
 ## Estado
 
 | Parte | Situação |
 |---|---|
 | API e worker (`apps/api`) | pronta, com testes contra Postgres e Redis reais |
-| Front-end PWA (`apps/web`) | pronto (plano 2); falta o token de ação na API (tarefa 1) para os botões da notificação |
-| Implantação na VM da Oracle (Caddy, Compose de produção, backup, runbook) | a fazer (plano 3) |
+| Front-end PWA (`apps/web`) | pronto (planos 2 e 3) |
+| Implantação na VM da Oracle (Caddy, Compose de produção, backup, runbook) | a fazer (plano 4) |
 
 ## Estrutura
 
@@ -46,4 +46,5 @@ O passo a passo para rodar a API e o worker, as variáveis de ambiente, as rotas
 
 - Design: [`docs/superpowers/specs/2026-12-14-lembra-design.md`](docs/superpowers/specs/2026-12-14-lembra-design.md)
 - Front-end: [`apps/web/README.md`](apps/web/README.md); checklist em aparelhos: [`docs/superpowers/plans/2026-12-15-lembra-web-device-checklist.md`](docs/superpowers/plans/2026-12-15-lembra-web-device-checklist.md)
+- Visual, usabilidade e repetição por intervalo: [`docs/superpowers/specs/2026-12-23-lembra-visual-recorrencia-design.md`](docs/superpowers/specs/2026-12-23-lembra-visual-recorrencia-design.md)
 - Plano 1 (API e worker): [`docs/superpowers/plans/2026-12-14-lembra-api.md`](docs/superpowers/plans/2026-12-14-lembra-api.md)
