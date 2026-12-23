@@ -4,25 +4,32 @@ import { useForm, useWatch } from 'react-hook-form';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useSession } from '@/features/auth';
 import { useLayout } from '@/shared/context/layout/use-layout';
-import { useRequestHandler, useSingleFlight } from '@/shared/hooks';
+import { useNow, useRequestHandler, useSingleFlight } from '@/shared/hooks';
 import { charCount } from '@/shared/utils/char-count';
 import { executeOnServerError } from '@/shared/utils/execute-on-server-error';
 import { useReminder } from '../hooks/use-reminder';
 import { useReminderMutations } from '../hooks/use-reminder-mutations';
-import type { ICreateReminder } from '../types';
-import { isoToLocalInput, localInputToIso, nextFullHourLocal } from '../utils/time';
-import { toRecurrenceBody } from '../utils/recurrence';
+import { newValues, previewOf, toBody, toPatch, valuesOf } from './mapping';
 import FormPresentation from './presentation';
-import { PAST_MESSAGE, reminderFormSchema, type ReminderFormSchema } from './schema';
+import { END_MESSAGE, END_TOO_FAR_MESSAGE, PAST_MESSAGE, WINDOW_MESSAGE, reminderFormSchema, type ReminderFormSchema } from './schema';
 import type { IFormPresentation } from './types';
 
+const ALL_ZONES = Intl.supportedValuesOf('timeZone');
 const SAVE_FAILED = 'Não foi possível salvar. Verifique a conexão e tente de novo.';
+
+/** Em que campo mostrar cada recusa da API; null quando ela não é de um campo. */
+function fieldOf(message: string, values: ReminderFormSchema): 'when' | 'endDays' | 'endDate' | null {
+  if (message === PAST_MESSAGE || message === WINDOW_MESSAGE) return 'when';
+  if (message === END_MESSAGE || message === END_TOO_FAR_MESSAGE) return values.endMode === 'days' ? 'endDays' : 'endDate';
+  return null;
+}
 
 export default function FormContainer() {
   const { id } = useParams();
   const editing = Boolean(id);
   const navigate = useNavigate();
   const { user } = useSession();
+  const homeZone = user!.timezone;
   const { notify } = useLayout();
   const { performRequestWithHandlers } = useRequestHandler();
   const singleFlight = useSingleFlight();
@@ -33,25 +40,10 @@ export default function FormContainer() {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const original = existing.data;
-  const initial = useMemo<ReminderFormSchema>(() => {
-    if (original) {
-      return {
-        title: original.title,
-        note: original.note ?? undefined,
-        when: isoToLocalInput(original.dueAt, original.timezone),
-        timezone: original.timezone,
-        // O formulário ainda não edita intervalo: mostra "Não repete" e, sem mudança, não envia a repetição.
-        recurrence: original.recurrence && original.recurrence.freq !== 'interval' ? original.recurrence.freq : 'none',
-      };
-    }
-    return {
-      title: '',
-      note: undefined,
-      when: nextFullHourLocal(user!.timezone, new Date()),
-      timezone: user!.timezone,
-      recurrence: 'none',
-    };
-  }, [original, user]);
+  const initial = useMemo(
+    () => (original ? valuesOf(original) : newValues(homeZone, new Date())),
+    [original, homeZone],
+  );
 
   const {
     register,
@@ -66,51 +58,31 @@ export default function FormContainer() {
     context: { unchangedWhen: original ? initial.when : undefined },
   });
 
-  const [title, note, timezone, recurrence] = useWatch({ control, name: ['title', 'note', 'timezone', 'recurrence'] });
+  const values: ReminderFormSchema = { ...initial, ...useWatch({ control }) };
+  const { timezone, recurrence } = values;
+  const now = useNow();
+  const preview = previewOf(values, now, original);
 
-  const zones = useMemo(() => {
-    const names = Intl.supportedValuesOf('timeZone');
-    const all = names.includes(timezone) ? names : [timezone, ...names];
-    return all.map((zone) => ({ value: zone, label: zone }));
-  }, [timezone]);
+  const zones = (ALL_ZONES.includes(timezone) ? ALL_ZONES : [timezone, ...ALL_ZONES]).map((zone) => ({ value: zone, label: zone }));
 
-  const toBody = (values: ReminderFormSchema): ICreateReminder => ({
-    title: values.title,
-    ...(values.note !== undefined && { note: values.note }),
-    dueAt: localInputToIso(values.when, values.timezone),
-    timezone: values.timezone,
-    recurrence: toRecurrenceBody(values.recurrence),
-  });
-
-  /** Só o que mudou vai no PATCH; limpar a nota envia null. */
-  const toPatch = (values: ReminderFormSchema): Partial<ICreateReminder> => {
-    const body = toBody(values);
-    const patch: Partial<ICreateReminder> = {};
-    if (body.title !== original!.title) patch.title = body.title;
-    if ((body.note ?? null) !== original!.note) patch.note = body.note ?? null;
-    if (body.dueAt !== original!.dueAt) patch.dueAt = body.dueAt;
-    if (body.timezone !== original!.timezone) patch.timezone = body.timezone;
-    if (values.recurrence !== initial.recurrence) patch.recurrence = body.recurrence;
-    return patch;
-  };
-
-  const submit = handleSubmit((values) =>
+  const submit = handleSubmit((submitted) =>
     performRequestWithHandlers({
       setCustomLoader: setSubmitting,
       showErrorMessage: false,
       onRequest: async () => {
         if (editing) {
-          const patch = toPatch(values);
+          const patch = toPatch(submitted, original!);
           if (Object.keys(patch).length > 0) await update.mutateAsync({ id: id!, body: patch });
         } else {
-          await create.mutateAsync(toBody(values));
+          await create.mutateAsync(toBody(submitted, new Date()));
         }
         notify({ kind: 'success', message: editing ? 'Lembrete salvo.' : 'Lembrete criado.' });
         void navigate('/');
       },
       onError: async (error) => {
         executeOnServerError(error, (res) => {
-          if (res.statusCode === 422 && res.message === PAST_MESSAGE) setError('when', { message: res.message });
+          const field = res.statusCode === 422 ? fieldOf(res.message, submitted) : null;
+          if (field) setError(field, { message: res.message });
           else notify({ kind: 'error', message: res.statusCode === 0 ? SAVE_FAILED : res.message });
         });
       },
@@ -118,13 +90,26 @@ export default function FormContainer() {
   );
 
   const props: IFormPresentation = {
-    values: { timezone, recurring: Boolean(original?.recurrence) || recurrence !== 'none' },
+    values: {
+      timezone,
+      recurrence,
+      startsNow: recurrence === 'interval' && values.startMode === 'now',
+      windowMode: values.windowMode,
+      endMode: values.endMode,
+      recurring: Boolean(original?.recurrence) || recurrence !== 'none',
+    },
     errors: {
       title: errors.title?.message,
       note: errors.note?.message,
       when: errors.when?.message,
       timezone: errors.timezone?.message,
+      every: errors.every?.message,
+      endDays: errors.endDays?.message,
+      endDate: errors.endDate?.message,
+      windowStart: errors.windowStart?.message,
+      windowEnd: errors.windowEnd?.message,
     },
+    preview,
     submitting,
     editing,
     loading: editing && existing.isLoading,
@@ -134,8 +119,8 @@ export default function FormContainer() {
     onDelete: editing ? () => setConfirmingDelete(true) : undefined,
     register,
     control,
-    titleCount: charCount(title ?? ''),
-    noteCount: charCount(note ?? ''),
+    titleCount: charCount(values.title ?? ''),
+    noteCount: charCount(values.note ?? ''),
     zones,
     zoneOpen,
     onToggleZone: () => setZoneOpen((open) => !open),

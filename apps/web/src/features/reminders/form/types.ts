@@ -2,8 +2,16 @@ import type { Control, UseFormRegister } from 'react-hook-form';
 import type { ReminderFormSchema } from './schema';
 
 export type IFormPresentation = {
-  readonly values: { readonly timezone: string; readonly recurring: boolean };
-  readonly errors: { readonly title?: string; readonly note?: string; readonly when?: string; readonly timezone?: string };
+  readonly values: Readonly<Pick<ReminderFormSchema, 'timezone' | 'recurrence' | 'windowMode' | 'endMode'>> & {
+    /** Intervalo que começa agora: não há horário para escolher. */
+    readonly startsNow: boolean;
+    readonly recurring: boolean;
+  };
+  readonly errors: Readonly<
+    Partial<Record<'title' | 'note' | 'when' | 'timezone' | 'every' | 'endDays' | 'endDate' | 'windowStart' | 'windowEnd', string>>
+  >;
+  /** Linhas da prévia, ou null quando não repete ou falta algo válido. */
+  readonly preview: readonly string[] | null;
   readonly submitting: boolean;
   readonly editing: boolean;
   /** Carregando o lembrete a editar, ou falha ao carregar. */
