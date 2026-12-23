@@ -2,6 +2,7 @@ import { useEffect, useId, useRef } from 'react';
 import { CloseIcon } from '@/shared/components/icons';
 import type { ISheet } from './types';
 
+/** O que recebe o Tab: sem os dias do calendário, que têm tabindex -1. */
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** Modal: folha na base da tela no celular, diálogo centralizado a partir de 640 px. Foco preso, Esc fecha e o foco volta para quem abriu. */
@@ -17,8 +18,10 @@ export default function Sheet({ open, title, onClose, children }: ISheet) {
   useEffect(() => {
     if (!open) return;
     const opener = document.activeElement as HTMLElement | null;
-    const focusables = () => Array.from(panel.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []);
-    (content.current?.querySelector<HTMLElement>(FOCUSABLE) ?? panel.current)?.focus(); // o conteúdo, não o Fechar
+    const focusables = () => Array.from(panel.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []).filter((el) => el.tabIndex >= 0);
+    // O conteúdo recebe o foco, não o Fechar; data-autofocus escolhe outro ponto que não o primeiro.
+    const start = content.current?.querySelector<HTMLElement>('[data-autofocus]') ?? focusables().find((el) => content.current?.contains(el));
+    (start ?? panel.current)?.focus();
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden'; // a página atrás não rola junto
 

@@ -133,6 +133,7 @@ export default function FormContainer() {
     onCancel: () => void navigate(-1),
     onDelete: editing ? () => setConfirmingDelete(true) : undefined,
     register,
+    control,
     titleCount: charCount(title ?? ''),
     noteCount: charCount(note ?? ''),
     zones,

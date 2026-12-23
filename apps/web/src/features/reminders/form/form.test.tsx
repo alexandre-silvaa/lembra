@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http as mswHttp, HttpResponse } from 'msw';
+import { DateTime } from 'luxon';
 import { describe, expect, it } from 'vitest';
 import type { IReminderApi } from '@/shared/@types/api';
 import { renderRoute } from '@/test/render';
@@ -9,6 +10,7 @@ import { localInputToIso } from '../utils/time';
 
 const ana = { id: 'u1', email: 'ana@exemplo.com', timezone: 'America/Sao_Paulo' };
 const WHEN = '2099-05-01T10:00';
+const TOMORROW = DateTime.now().setZone('America/Sao_Paulo').plus({ days: 1 }).toISODate()!;
 const saved: IReminderApi = {
   id: 'r1',
   title: 'Dentista',
@@ -21,9 +23,17 @@ const saved: IReminderApi = {
 
 const asAna = () => server.use(mswHttp.get('/api/me', () => HttpResponse.json(ana)));
 
+async function pickTomorrowAt10() {
+  await userEvent.click(screen.getByRole('button', { name: 'Amanhã' }));
+  for (const [label, value] of [['Hora', '10'], ['Minuto', '00']] as const) {
+    await userEvent.clear(screen.getByLabelText(label));
+    await userEvent.type(screen.getByLabelText(label), value);
+  }
+}
+
 async function fillBasics(title = 'Dentista') {
   await userEvent.type(await screen.findByLabelText(/^Título/), title);
-  fireEvent.change(screen.getByLabelText('Quando'), { target: { value: WHEN } });
+  await pickTomorrowAt10();
 }
 
 describe('criar lembrete', () => {
@@ -43,7 +53,7 @@ describe('criar lembrete', () => {
     expect(router.state.location.pathname).toBe('/');
     expect(body).toEqual({
       title: 'Dentista',
-      dueAt: '2099-05-01T13:00:00.000Z',
+      dueAt: `${TOMORROW}T13:00:00.000Z`,
       timezone: 'America/Sao_Paulo',
       recurrence: null,
     });
@@ -83,7 +93,7 @@ describe('criar lembrete', () => {
     await fillBasics();
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     expect(await screen.findByText('Escolha um horário que ainda não passou.')).toBeInTheDocument();
-    expect(screen.getByLabelText('Quando')).toHaveAccessibleDescription('Escolha um horário que ainda não passou.');
+    expect(screen.getByRole('group', { name: 'Quando' })).toHaveAccessibleDescription('Escolha um horário que ainda não passou.');
   });
 
   it('erro de rede mostra o aviso de salvar e mantém o que foi digitado', async () => {
@@ -106,7 +116,7 @@ describe('criar lembrete', () => {
     renderRoute('/novo');
     const title = await screen.findByLabelText(/^Título/);
     fireEvent.change(title, { target: { value: '🦷'.repeat(201) } });
-    fireEvent.change(screen.getByLabelText('Quando'), { target: { value: WHEN } });
+    await pickTomorrowAt10();
     expect(screen.getByText('201/200')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     expect(await screen.findByText('O título pode ter até 200 caracteres.')).toBeInTheDocument();
@@ -163,7 +173,8 @@ describe('editar lembrete', () => {
     );
     renderRoute('/lembretes/r1/editar');
     const title = await screen.findByDisplayValue('Dentista');
-    expect(screen.getByLabelText('Quando')).toHaveValue(WHEN);
+    expect(screen.getByRole('button', { name: /^Dia:\s*sex\., 1 de mai\. de 2099$/ })).toBeInTheDocument();
+    expect(screen.getByLabelText('Hora')).toHaveValue('10');
     expect(screen.getByLabelText('Repetição')).toHaveValue('weekly');
     await userEvent.type(title, ' (retorno)');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));

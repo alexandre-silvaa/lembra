@@ -1,4 +1,6 @@
+import { Controller } from 'react-hook-form';
 import Button from '@/shared/components/button';
+import DateTimeField from '@/shared/components/date-time-field';
 import Select from '@/shared/components/select';
 import TextArea from '@/shared/components/text-area';
 import TextField from '@/shared/components/text-field';
@@ -40,7 +42,13 @@ export default function FormPresentation(props: IFormPresentation) {
           rows={3}
           {...register('note')}
         />
-        <TextField label="Quando" type="datetime-local" error={errors.when} {...register('when')} />
+        <Controller
+          name="when"
+          control={props.control}
+          render={({ field }) => (
+            <DateTimeField label="Quando" value={field.value} onChange={field.onChange} ref={field.ref} timezone={values.timezone} error={errors.when} />
+          )}
+        />
         <div className="flex items-center justify-between gap-3">
           <p>Fuso: {values.timezone}</p>
           <button type="button" onClick={props.onToggleZone} className="min-h-11 text-primary underline">

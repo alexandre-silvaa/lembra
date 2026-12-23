@@ -1,6 +1,6 @@
 import { DateTime } from 'luxon';
 
-/** Formato do <input type="datetime-local">. */
+/** Dia e hora como o formulário os guarda. */
 const LOCAL_INPUT = "yyyy-MM-dd'T'HH:mm";
 const TOLERANCE_MS = 60_000; // igual à API (PAST_TOLERANCE_MS)
 

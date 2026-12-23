@@ -1,4 +1,4 @@
-import type { UseFormRegister } from 'react-hook-form';
+import type { Control, UseFormRegister } from 'react-hook-form';
 import type { ReminderFormSchema } from './schema';
 
 export type IFormPresentation = {
@@ -13,6 +13,7 @@ export type IFormPresentation = {
   readonly onCancel: () => void;
   readonly onDelete?: () => void;
   readonly register: UseFormRegister<ReminderFormSchema>;
+  readonly control: Control<ReminderFormSchema>;
   readonly titleCount: number;
   readonly noteCount: number;
   readonly zones: readonly { value: string; label: string }[];

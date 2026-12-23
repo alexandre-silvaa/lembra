@@ -21,6 +21,11 @@ export const RepeatIcon = (props: IIcon) => (
     <path d="M17 2l3 3-3 3M20 5H8a4 4 0 0 0-4 4v1M7 22l-3-3 3-3M4 19h12a4 4 0 0 0 4-4v-1" />
   </Icon>
 );
+export const CalendarIcon = (props: IIcon) => (
+  <Icon {...props}>
+    <path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" />
+  </Icon>
+);
 export const CloseIcon = (props: IIcon) => (
   <Icon {...props}>
     <path d="M6 6l12 12M18 6L6 18" />
