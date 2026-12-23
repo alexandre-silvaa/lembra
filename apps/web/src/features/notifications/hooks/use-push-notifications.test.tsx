@@ -6,13 +6,20 @@ import { createWrapper } from '@/test/wrapper';
 import { fakeSubscription, installPushEnvironment, IPHONE_UA } from '@/test/push-fakes';
 import { usePushNotifications } from './use-push-notifications';
 
-const env = vi.hoisted(() => ({ registration: null as unknown }));
-vi.mock('../utils/registration', () => ({ getRegistration: async () => env.registration }));
+const env = vi.hoisted(() => ({ registration: null as unknown, timeout: false }));
+vi.mock('../utils/registration', () => ({
+  getRegistration: async () => {
+    if (env.timeout) throw new Error('Service worker não respondeu.');
+    return env.registration;
+  },
+  existingRegistration: async () => env.registration,
+}));
 
 beforeEach(() => {
   server.use(mswHttp.get('/api/push/vapid-public-key', () => HttpResponse.json({ publicKey: 'AQID' })));
 });
 afterEach(() => {
+  env.timeout = false;
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -58,6 +65,14 @@ describe('status', () => {
 });
 
 describe('enable', () => {
+  it('service worker que não fica pronto: avisa e o botão volta a ficar disponível', async () => {
+    const { result, notify } = setup({});
+    env.timeout = true;
+    await act(() => result.current.enable());
+    expect(notify).toHaveBeenCalledWith({ kind: 'error', message: 'Não foi possível ativar. Tente de novo.' });
+    expect(result.current).toMatchObject({ status: 'ready', busy: false });
+  });
+
   it('iPhone instalado: pede permissão uma vez, assina com a chave convertida e envia endpoint e keys', async () => {
     const created = fakeSubscription('https://push.exemplo.com/novo');
     let body: unknown;

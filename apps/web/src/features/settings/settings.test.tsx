@@ -7,7 +7,7 @@ import { renderRoute } from '@/test/render';
 import { server } from '@/test/server';
 
 const env = vi.hoisted(() => ({ registration: null as unknown }));
-vi.mock('@/features/notifications/utils/registration', () => ({ getRegistration: async () => env.registration }));
+vi.mock('@/features/notifications/utils/registration', () => ({ getRegistration: async () => env.registration, existingRegistration: async () => env.registration }));
 
 const ana = { id: 'u1', email: 'ana@exemplo.com', timezone: 'America/Sao_Paulo' };
 

@@ -28,9 +28,11 @@ export function usePushNotifications() {
   useEffect(() => {
     if (status !== 'ready') return;
     let active = true;
-    void currentSubscription().then((subscription) => {
-      if (active && subscription) setStatus('subscribed');
-    });
+    currentSubscription()
+      .then((subscription) => {
+        if (active && subscription) setStatus('subscribed');
+      })
+      .catch(() => undefined); // sem conseguir ler, fica como "não ativado"
     return () => {
       active = false;
     };

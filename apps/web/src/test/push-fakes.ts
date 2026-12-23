@@ -53,7 +53,7 @@ export function installPushEnvironment(env: IEnv = {}) {
   if (env.supported !== false) {
     vi.stubGlobal('Notification', { permission: env.permission ?? 'default', requestPermission });
     vi.stubGlobal('PushManager', class {});
-    Object.defineProperty(navigator, 'serviceWorker', { value: {}, configurable: true });
+    Object.defineProperty(navigator, 'serviceWorker', { value: new EventTarget(), configurable: true });
   } else {
     vi.stubGlobal('Notification', undefined);
     vi.stubGlobal('PushManager', undefined);

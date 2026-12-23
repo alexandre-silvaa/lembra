@@ -8,7 +8,7 @@ import { createWrapper } from '@/test/wrapper';
 import { usePushSession } from './use-push-session';
 
 const env = vi.hoisted(() => ({ registration: null as unknown }));
-vi.mock('../utils/registration', () => ({ getRegistration: async () => env.registration }));
+vi.mock('../utils/registration', () => ({ getRegistration: async () => env.registration, existingRegistration: async () => env.registration }));
 
 afterEach(() => {
   vi.unstubAllGlobals();

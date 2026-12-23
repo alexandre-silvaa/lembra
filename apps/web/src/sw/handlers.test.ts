@@ -1,8 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleNotificationClick, handlePush } from './handlers';
 import type { IShowOptions } from './types';
 
 const newShow = () => vi.fn<(title: string, options: IShowOptions) => Promise<void>>(async () => undefined);
+
+const announce = vi.fn(async () => undefined);
+beforeEach(() => announce.mockClear());
 
 const payload = {
   reminderId: 'r1',
@@ -20,17 +23,19 @@ const makeDeps = (response: () => Promise<Response> = async () => new Response('
   apiBase: '/api',
   focusOrOpen: vi.fn(async () => undefined),
   show: newShow(),
+  announce: vi.fn(async () => undefined),
 });
 const click = (action: string, data: object = { reminderId: 'r1', actionToken: 'tok.en.sig' }) => ({ action, data });
 
 describe('handlePush', () => {
   it('mostra título, corpo, tag do lembrete, as duas ações e o token nos dados', async () => {
     const show = newShow();
-    await handlePush(payload, { show });
+    await handlePush(payload, { show, announce });
     expect(show).toHaveBeenCalledOnce();
     expect(show).toHaveBeenCalledWith('Ligar para o dentista', {
       body: 'Agora, às 14:30',
       tag: 'r1',
+      renotify: true,
       actions: payload.actions,
       data: { reminderId: 'r1', actionToken: 'tok.en.sig' },
     });
@@ -40,14 +45,27 @@ describe('handlePush', () => {
     'payload malformado (%j) não lança e não mostra nada',
     async (bad) => {
       const show = newShow();
-      await expect(handlePush(bad, { show })).resolves.toBeUndefined();
+      await expect(handlePush(bad, { show, announce })).resolves.toBeUndefined();
       expect(show).not.toHaveBeenCalled();
     },
   );
 
+  it('usa a tag do payload (a da série, no intervalo): o aviso novo substitui o anterior e toca de novo', async () => {
+    const show = newShow();
+    await handlePush({ ...payload, tag: 'serie-1' }, { show, announce });
+    expect(show.mock.calls[0]![1]).toMatchObject({ tag: 'serie-1', renotify: true });
+    expect(announce).toHaveBeenCalledOnce();
+  });
+
+  it('falha ao avisar as abas não impede a notificação', async () => {
+    const show = newShow();
+    await expect(handlePush(payload, { show, announce: async () => Promise.reject(new Error('x')) })).resolves.toBeUndefined();
+    expect(show).toHaveBeenCalledOnce();
+  });
+
   it('ignora ações desconhecidas do payload', async () => {
     const show = newShow();
-    await handlePush({ ...payload, actions: [{ action: 'apagar-tudo', title: 'x' }, payload.actions[0]] }, { show });
+    await handlePush({ ...payload, actions: [{ action: 'apagar-tudo', title: 'x' }, payload.actions[0]] }, { show, announce });
     expect(show.mock.calls[0]![1].actions).toEqual([payload.actions[0]]);
   });
 });
@@ -67,6 +85,7 @@ describe('handleNotificationClick', () => {
     expect(Object.keys(init.headers as object).map((h) => h.toLowerCase())).toEqual(['content-type']);
     expect(deps.show).not.toHaveBeenCalled();
     expect(deps.focusOrOpen).not.toHaveBeenCalled();
+    expect(deps.announce).toHaveBeenCalledOnce(); // a aba aberta se atualiza
   });
 
   it('409 ao adiar um lembrete já concluído não mostra erro', async () => {
@@ -80,6 +99,7 @@ describe('handleNotificationClick', () => {
     const deps = makeDeps(async () => new Response('{}', { status: 401 }));
     await handleNotificationClick(click('complete'), deps);
     expect(deps.show).toHaveBeenCalledWith('Ação expirada. Abra o lembra.', expect.any(Object));
+    expect(deps.announce).not.toHaveBeenCalled();
     expect(deps.focusOrOpen).toHaveBeenCalledWith('/');
   });
 

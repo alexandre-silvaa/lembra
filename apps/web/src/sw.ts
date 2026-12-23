@@ -11,7 +11,7 @@ type IScope = {
   location: Location;
   registration: { showNotification(title: string, options?: NotificationOptions): Promise<void> };
   clients: {
-    matchAll(options: { type: 'window'; includeUncontrolled: boolean }): Promise<{ url: string; focus(): Promise<unknown>; navigate?(url: string): Promise<unknown> }[]>;
+    matchAll(options: { type: 'window'; includeUncontrolled: boolean }): Promise<{ url: string; focus(): Promise<unknown>; navigate?(url: string): Promise<unknown>; postMessage(message: unknown): void }[]>;
     openWindow(url: string): Promise<unknown>;
   };
   skipWaiting(): Promise<void>;
@@ -30,6 +30,11 @@ precacheAndRoute((self as unknown as IScope).__WB_MANIFEST);
 registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), { denylist: [/^\/api\//] }));
 
 const show = (title: string, options: NotificationOptions) => sw.registration.showNotification(title, options);
+
+async function announce(): Promise<void> {
+  const windows = await sw.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  for (const client of windows) client.postMessage({ type: 'REMINDERS_CHANGED' });
+}
 
 /** Só abre caminhos da própria origem; qualquer outra URL é ignorada. */
 async function focusOrOpen(url: string): Promise<void> {
@@ -51,7 +56,7 @@ sw.addEventListener('push', (event) => {
   } catch {
     // payload que não é JSON: handlePush descarta
   }
-  event.waitUntil(handlePush(data, { show }));
+  event.waitUntil(handlePush(data, { show, announce }));
 });
 
 sw.addEventListener('notificationclick', (event) => {
@@ -59,7 +64,7 @@ sw.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     handleNotificationClick(
       { action: event.action, data: event.notification.data },
-      { fetch: (input, init) => fetch(input, init), apiBase: config.API.BASE_URL, focusOrOpen, show },
+      { fetch: (input, init) => fetch(input, init), apiBase: config.API.BASE_URL, focusOrOpen, show, announce },
     ),
   );
 });
