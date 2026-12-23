@@ -23,7 +23,7 @@ describe('histórico', () => {
       mswHttp.get('/api/me', () => HttpResponse.json(ana)),
       mswHttp.get('/api/reminders', ({ request }) =>
         new URL(request.url).searchParams.get('cursor') === 'c1'
-          ? HttpResponse.json({ items: [item('3', 'done')], nextCursor: null })
+          ? HttpResponse.json({ items: [item('3', 'cancelled')], nextCursor: null })
           : HttpResponse.json({ items: [item('1', 'done'), item('2', 'failed')], nextCursor: 'c1' }),
       ),
     );
@@ -36,6 +36,7 @@ describe('histórico', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Carregar mais' }));
     expect(await within(list).findByText('Item 3')).toBeInTheDocument();
+    expect(within(list).getByText('Não concluído')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Carregar mais' })).not.toBeInTheDocument();
   });
 

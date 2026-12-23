@@ -43,37 +43,60 @@ afterEach(() => {
 });
 
 describe('tela inicial', () => {
-  it('mostra o próximo lembrete em destaque e os grupos Hoje e Amanhã na ordem do tempo', async () => {
+  const titles = (list: HTMLElement) => within(list).getAllByRole('listitem').map((li) => within(li).getAllByRole('button')[1]!.textContent);
+
+  it('régua: atrasados e avisados acima, hoje na ordem do tempo e o próximo diz quanto falta', async () => {
     listServer(fixtures());
     renderRoute('/');
-
-    const next = await screen.findByRole('region', { name: 'Próximo' });
-    expect(within(next).getByText('10:42')).toBeInTheDocument();
-    expect(within(next).getByText('Ligar para o dentista')).toBeInTheDocument();
-    expect(within(next).getByText('daqui a 42 minutos')).toBeInTheDocument();
-
-    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual(['Próximo', 'Hoje', 'Amanhã']);
-
+    expect(titles(await screen.findByRole('list', { name: 'Atrasados e avisados' }))).toEqual(['Pagar boleto', 'Treino']);
     const today = screen.getByRole('list', { name: 'Hoje' });
-    expect(within(today).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      expect.stringContaining('Pagar boleto'),
-      expect.stringContaining('Treino'),
-      expect.stringContaining('Ligar para o dentista'),
-      expect.stringContaining('Buscar encomenda'),
-    ]);
+    expect(titles(today)).toEqual(['Ligar para o dentista', 'Buscar encomenda']);
+    expect(within(today).getByText('10:42, daqui a 42 minutos')).toBeInTheDocument();
+    expect(titles(screen.getByRole('list', { name: 'Amanhã' }))).toEqual(['Remédio']);
+    expect(screen.getByText('Agora, 10:00')).toBeInTheDocument();
   });
 
-  it('marca o que repete, o que já foi avisado e o que está atrasado', async () => {
+  it('Períodos mostra os mesmos lembretes por parte do dia, e a escolha continua depois de recarregar', async () => {
+    listServer(fixtures());
+    const first = renderRoute('/');
+    await userEvent.click(await screen.findByRole('button', { name: 'Períodos' }));
+    expect(screen.getByRole('button', { name: 'Períodos' })).toHaveAttribute('aria-pressed', 'true');
+    expect(titles(screen.getByRole('list', { name: 'Manhã' }))).toEqual(['Pagar boleto', 'Treino', 'Ligar para o dentista']);
+    expect(titles(screen.getByRole('list', { name: 'Tarde' }))).toEqual(['Buscar encomenda']);
+    expect(titles(screen.getByRole('list', { name: 'Amanhã' }))).toEqual(['Remédio']);
+    expect(screen.queryByRole('heading', { name: 'Madrugada' })).not.toBeInTheDocument();
+    first.unmount();
+    renderRoute('/');
+    expect(await screen.findByRole('list', { name: 'Manhã' })).toBeInTheDocument();
+  });
+
+  it('em Períodos, o atrasado de ontem fica no bloco de cima, não na manhã de hoje', async () => {
+    localStorage.setItem('lembra:day-view', 'periods');
+    listServer([make('r1', 'De ontem', '2026-12-14T11:00:00Z'), make('r2', 'De hoje', '2026-12-15T11:00:00Z')]);
+    renderRoute('/');
+    expect(titles(await screen.findByRole('list', { name: 'Atrasados e avisados' }))).toEqual(['De ontem']);
+    expect(titles(screen.getByRole('list', { name: 'Manhã' }))).toEqual(['De hoje']);
+  });
+
+  it('visão guardada desconhecida cai na régua', async () => {
+    localStorage.setItem('lembra:day-view', 'xyz');
     listServer(fixtures());
     renderRoute('/');
-    const tomorrow = await screen.findByRole('list', { name: 'Amanhã' });
-    expect(within(tomorrow).getByLabelText('Repete')).toBeInTheDocument();
-    const today = screen.getByRole('list', { name: 'Hoje' });
-    const sent = within(today).getByText('Treino').closest('li')!;
-    expect(within(sent).getByText('Avisado')).toBeInTheDocument();
-    const late = within(today).getByText('Pagar boleto').closest('li')!;
-    expect(within(late).getByText('Atrasado')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Régua' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('sem nada para hoje, avisa no lugar da régua', async () => {
+    listServer([make('r3', 'Remédio', '2026-12-16T11:00:00Z')]);
+    renderRoute('/');
+    expect(await screen.findByText('Nada mais para hoje.')).toBeInTheDocument();
+  });
+
+  it('diz como repete, o que já foi avisado e o que está atrasado', async () => {
+    listServer(fixtures());
+    renderRoute('/');
+    expect(within(await screen.findByRole('list', { name: 'Amanhã' })).getByText('Todo dia')).toBeInTheDocument();
+    expect(within((await screen.findByText('Treino')).closest('li')!).getByText('Avisado')).toBeInTheDocument();
+    expect(within(screen.getByText('Pagar boleto').closest('li')!).getByText('Atrasado há 2 horas')).toBeInTheDocument();
   });
 
   it('lembrete adiado mostra até quando', async () => {
@@ -82,7 +105,7 @@ describe('tela inicial', () => {
     expect(await screen.findByText('Adiado até 10:40')).toBeInTheDocument();
   });
 
-  it('concluir desata o nó, o item some antes da resposta e o aviso diz Concluído', async () => {
+  it('concluir marca o círculo, o item some antes da resposta e o aviso diz Concluído', async () => {
     listServer(fixtures());
     server.use(
       mswHttp.post('/api/reminders/r2/complete', async () => {
@@ -93,20 +116,20 @@ describe('tela inicial', () => {
     renderRoute('/');
     const row = (await screen.findByText('Buscar encomenda')).closest('li')!;
     await userEvent.click(within(row).getByRole('button', { name: /Concluir/ }));
-    expect(row).toHaveClass('desatando');
+    expect(row).toHaveClass('concluindo');
 
     await waitFor(() => expect(screen.queryByText('Buscar encomenda')).not.toBeInTheDocument());
     expect(await screen.findByText('Concluído.')).toBeInTheDocument();
   });
 
-  it('com movimento reduzido não aplica a animação do nó', async () => {
+  it('com movimento reduzido não aplica a animação', async () => {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
     listServer(fixtures());
     server.use(mswHttp.post('/api/reminders/r2/complete', () => HttpResponse.json(make('r2', 'x', '2026-12-15T19:00:00Z'))));
     renderRoute('/');
     const row = (await screen.findByText('Buscar encomenda')).closest('li')!;
     await userEvent.click(within(row).getByRole('button', { name: /Concluir/ }));
-    expect(row).not.toHaveClass('desatando');
+    expect(row).not.toHaveClass('concluindo');
   });
 
   it('Adiar só aparece no que já venceu ou foi avisado; lembrete futuro não pode ser antecipado', async () => {
@@ -140,7 +163,7 @@ describe('tela inicial', () => {
   it('lista vazia mostra o convite do spec', async () => {
     listServer([]);
     renderRoute('/');
-    expect(await screen.findByText('Nenhum lembrete por aqui. Toque em + para criar o primeiro.')).toBeInTheDocument();
+    expect(await screen.findByText('Nenhum lembrete por aqui. Toque em Novo lembrete para criar o primeiro.')).toBeInTheDocument();
   });
 
   it('erro ao carregar mostra o problema e Tentar de novo refaz a chamada', async () => {
@@ -156,7 +179,7 @@ describe('tela inicial', () => {
     // a 1ª falha é repetida pelo cliente após 1 s; só então a tela mostra o erro
     expect(await screen.findByText('Não foi possível carregar os lembretes.', undefined, { timeout: 4000 })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
-    expect(await screen.findByRole('region', { name: 'Próximo' })).toBeInTheDocument();
+    expect(await screen.findByRole('list', { name: 'Hoje' })).toBeInTheDocument();
   });
 
   it('sem conexão mostra a faixa e desativa o Novo lembrete', async () => {

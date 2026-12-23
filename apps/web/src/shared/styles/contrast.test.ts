@@ -34,13 +34,19 @@ describe.each(Object.entries(themes))('tema %s', (_name, t) => {
     ['error', 'background'],
     ['success', 'background'],
     ['primary', 'background'], // link
+    ['primary', 'surface'],
+    ['text', 'morning'], // faixas do dia
+    ['text', 'afternoon'],
+    ['on-night', 'night'],
   ])('%s sobre %s passa AA de texto (4,5)', (fg, bg) => {
     expect(contrastRatio(t[fg]!, t[bg]!)).toBeGreaterThanOrEqual(AA_TEXT);
   });
 
   it.each([
-    ['primary', 'background'], // anel de foco e o nó
+    ['primary', 'background'], // anel de foco
     ['primary', 'surface'],
+    ['control', 'background'], // borda dos campos e do círculo
+    ['control', 'surface'],
   ])('%s sobre %s passa AA de componente (3)', (fg, bg) => {
     expect(contrastRatio(t[fg]!, t[bg]!)).toBeGreaterThanOrEqual(AA_UI);
   });

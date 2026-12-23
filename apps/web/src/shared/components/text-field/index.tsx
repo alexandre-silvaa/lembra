@@ -9,8 +9,8 @@ export default function TextField({ label, error, hint, trailing, id, className 
   const describedBy = [error ? errorId : null, hint ? hintId : null].filter(Boolean).join(' ') || undefined;
 
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={inputId} className="text-sm font-medium">
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={inputId} className="text-sm font-semibold">
         {label}
       </label>
       <div className="relative flex">
@@ -18,7 +18,7 @@ export default function TextField({ label, error, hint, trailing, id, className 
           id={inputId}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
-          className={`min-h-11 w-full rounded-control border border-border bg-surface pl-3 text-base ${trailing ? 'pr-24' : 'pr-3'} ${className}`}
+          className={`min-h-12 w-full rounded-control border border-control bg-surface pl-3 text-base ${trailing ? 'pr-14' : 'pr-3'} ${className}`}
           {...rest}
         />
         {trailing && <div className="absolute inset-y-0 right-0 flex items-center">{trailing}</div>}

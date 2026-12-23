@@ -7,15 +7,15 @@ export default function Select({ label, options, error, id, className = '', ...r
   const errorId = `${selectId}-erro`;
 
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={selectId} className="text-sm font-medium">
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={selectId} className="text-sm font-semibold">
         {label}
       </label>
       <select
         id={selectId}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
-        className={`min-h-11 rounded-control border border-border bg-surface px-3 text-base ${className}`}
+        className={`min-h-12 rounded-control border border-control bg-surface px-3 text-base ${className}`}
         {...rest}
       >
         {options.map((option) => (

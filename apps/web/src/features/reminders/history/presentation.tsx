@@ -1,3 +1,4 @@
+import { ChevronLeftIcon } from '@/shared/components/icons';
 import Button from '@/shared/components/button';
 import type { IHistoryPresentation } from './types';
 
@@ -6,7 +7,8 @@ export default function HistoryPresentation({ rows, loading, error, hasMore, onL
     <main className="mx-auto min-h-dvh max-w-xl px-6 pb-16 pt-6">
       <header className="mb-6 flex items-center justify-between">
         <h1 className="font-display text-3xl font-bold">Histórico</h1>
-        <button type="button" onClick={onBack} className="min-h-11 text-primary underline">
+        <button type="button" onClick={onBack} className="flex min-h-11 items-center gap-1 font-medium text-primary">
+          <ChevronLeftIcon className="size-5" />
           Voltar
         </button>
       </header>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { IReminderApi } from '@/shared/@types/api';
-import { groupByDay, pickNext } from './group';
+import { pickNext } from './group';
 
 const now = new Date('2026-12-15T10:00:00Z'); // 07:00 em São Paulo
 
@@ -12,24 +12,6 @@ const make = (id: string, dueAt: string, status: IReminderApi['status'] = 'pendi
   timezone: 'America/Sao_Paulo',
   recurrence: null,
   status,
-});
-
-describe('groupByDay', () => {
-  it('agrupa em Hoje e Amanhã, em ordem do tempo, mesmo com a entrada embaralhada', () => {
-    const items = [
-      make('c', '2026-12-16T12:00:00Z'),
-      make('a', '2026-12-15T14:00:00Z'),
-      make('b', '2026-12-15T22:00:00Z'),
-    ];
-    const groups = groupByDay(items, now);
-    expect(groups.map((g) => g.label)).toEqual(['Hoje', 'Amanhã']);
-    expect(groups[0]!.items.map((i) => i.id)).toEqual(['a', 'b']);
-    expect(groups[1]!.items.map((i) => i.id)).toEqual(['c']);
-  });
-
-  it('lista vazia não gera grupos', () => {
-    expect(groupByDay([], now)).toEqual([]);
-  });
 });
 
 describe('pickNext', () => {

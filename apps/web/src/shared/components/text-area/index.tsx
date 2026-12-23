@@ -9,15 +9,15 @@ export default function TextArea({ label, error, counter, id, className = '', ..
   const describedBy = [error ? errorId : null, counter ? counterId : null].filter(Boolean).join(' ') || undefined;
 
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={areaId} className="text-sm font-medium">
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={areaId} className="text-sm font-semibold">
         {label}
       </label>
       <textarea
         id={areaId}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
-        className={`min-h-24 rounded-control border border-border bg-surface px-3 py-2 text-base ${className}`}
+        className={`min-h-24 rounded-control border border-control bg-surface px-3 py-2 text-base ${className}`}
         {...rest}
       />
       {counter && (

@@ -9,7 +9,7 @@ const LABELS: Partial<Record<IReminderStatus, IHistoryRow['statusLabel']>> = {
   done: 'Concluído',
   failed: 'Não enviado',
   sent: 'Avisado',
-  cancelled: 'Cancelado',
+  cancelled: 'Não concluído',
 };
 
 export default function HistoryContainer() {

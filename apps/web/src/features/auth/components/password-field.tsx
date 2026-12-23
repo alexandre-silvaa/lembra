@@ -1,4 +1,5 @@
 import { useState, type ComponentProps } from 'react';
+import { EyeIcon, EyeOffIcon } from '@/shared/components/icons';
 import TextField from '@/shared/components/text-field';
 
 type IPasswordField = Omit<ComponentProps<typeof TextField>, 'type' | 'trailing'> & {
@@ -18,9 +19,9 @@ export default function PasswordField({ toggleName = 'senha', ...props }: IPassw
           type="button"
           aria-label={`${verb} ${toggleName}`}
           onClick={() => setVisible((shown) => !shown)}
-          className="min-h-11 px-3 text-sm font-medium text-primary"
+          className="grid size-12 place-items-center text-primary"
         >
-          {verb}
+          {visible ? <EyeOffIcon /> : <EyeIcon />}
         </button>
       }
     />

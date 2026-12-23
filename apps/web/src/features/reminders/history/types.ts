@@ -2,7 +2,7 @@ export type IHistoryRow = {
   readonly id: string;
   readonly title: string;
   readonly when: string;
-  readonly statusLabel: 'Concluído' | 'Não enviado' | 'Avisado' | 'Cancelado';
+  readonly statusLabel: 'Concluído' | 'Não enviado' | 'Avisado' | 'Não concluído';
 };
 
 export type IHistoryPresentation = {

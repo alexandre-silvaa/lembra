@@ -40,7 +40,8 @@ export default function FormContainer() {
         note: original.note ?? undefined,
         when: isoToLocalInput(original.dueAt, original.timezone),
         timezone: original.timezone,
-        recurrence: original.recurrence?.freq ?? 'none',
+        // O formulário ainda não edita intervalo: mostra "Não repete" e, sem mudança, não envia a repetição.
+        recurrence: original.recurrence && original.recurrence.freq !== 'interval' ? original.recurrence.freq : 'none',
       };
     }
     return {
@@ -89,7 +90,7 @@ export default function FormContainer() {
     if ((body.note ?? null) !== original!.note) patch.note = body.note ?? null;
     if (body.dueAt !== original!.dueAt) patch.dueAt = body.dueAt;
     if (body.timezone !== original!.timezone) patch.timezone = body.timezone;
-    if ((body.recurrence?.freq ?? null) !== (original!.recurrence?.freq ?? null)) patch.recurrence = body.recurrence;
+    if (values.recurrence !== initial.recurrence) patch.recurrence = body.recurrence;
     return patch;
   };
 

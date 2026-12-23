@@ -1,6 +1,11 @@
 export type IReminderStatus = 'pending' | 'sent' | 'done' | 'failed' | 'cancelled';
 export type IRecurrenceFreq = 'daily' | 'weekly' | 'monthly';
 
+/** `until` é o instante (exclusivo) em que a série acaba; ausente, nunca termina. */
+export type IRecurrenceApi =
+  | { freq: IRecurrenceFreq; anchorDay?: number; anchorTime?: string; until?: string }
+  | { freq: 'interval'; everyMinutes: number; window?: { start: string; end: string }; until?: string };
+
 export type IReminderApi = {
   id: string;
   title: string;
@@ -9,7 +14,7 @@ export type IReminderApi = {
   /** Quando o aviso dispara (muda ao adiar). A API passa a enviar; ausente, vale dueAt. */
   notifyAt?: string;
   timezone: string;
-  recurrence: { freq: IRecurrenceFreq } | null;
+  recurrence: IRecurrenceApi | null;
   status: IReminderStatus;
 };
 
