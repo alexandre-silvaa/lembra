@@ -2,7 +2,7 @@ import { DateTime } from 'luxon';
 import type { Pool, PoolClient } from 'pg';
 import { decryptField, encryptField, unwrapKey } from '../crypto/field.js';
 import { withUser } from '../db/pool.js';
-import { nextOccurrenceAfter, type Recurrence } from './recurrence.js';
+import { nextOccurrenceAfter, type CalendarFreq, type Recurrence } from './recurrence.js';
 import { continueSeries } from './series.js';
 import { encodeCursor, type Cursor } from './schemas.js';
 
@@ -64,7 +64,7 @@ function toDto(row: Row, key: Buffer): ReminderDto {
 }
 
 /** Fixa o dia (no mensal) e o horário local da série a partir da primeira ocorrência. */
-function anchored(freq: Recurrence['freq'], firstDue: Date, timezone: string): Recurrence {
+function anchored(freq: CalendarFreq, firstDue: Date, timezone: string): Recurrence {
   const local = DateTime.fromJSDate(firstDue, { zone: timezone });
   const anchorTime = local.toFormat('HH:mm');
   return freq === 'monthly' ? { freq, anchorDay: local.day, anchorTime } : { freq, anchorTime };
@@ -75,7 +75,7 @@ export type CreateInput = {
   note?: string | null | undefined;
   dueAt: Date;
   timezone: string;
-  recurrence?: { freq: Recurrence['freq'] } | null | undefined;
+  recurrence?: { freq: CalendarFreq } | null | undefined;
 };
 
 export async function createReminder(ctx: RepoContext, userId: string, input: CreateInput): Promise<ReminderDto> {
@@ -150,7 +150,7 @@ export type PatchInput = {
   note?: string | null;
   dueAt?: Date;
   timezone?: string;
-  recurrence?: { freq: Recurrence['freq'] } | null;
+  recurrence?: { freq: CalendarFreq } | null;
 };
 
 export async function updateReminder(
@@ -167,7 +167,7 @@ export async function updateReminder(
 
     const dueAt = patch.dueAt ?? row.due_at;
     const timezone = patch.timezone ?? row.timezone;
-    const freq = patch.recurrence === undefined ? row.recurrence?.freq : patch.recurrence?.freq;
+    const freq = (patch.recurrence === undefined ? row.recurrence?.freq : patch.recurrence?.freq) as CalendarFreq | undefined;
     const schedulingChanged =
       patch.dueAt !== undefined || patch.timezone !== undefined || patch.recurrence !== undefined;
     const recurrence = !freq ? null : schedulingChanged ? anchored(freq, dueAt, timezone) : row.recurrence;
@@ -245,7 +245,7 @@ export async function completeReminder(
     // Concluir antes da hora não pode encerrar a série: o worker só cria a próxima ao enviar.
     if (row.status === 'pending' && row.recurrence) {
       const next = nextOccurrenceAfter(row.due_at, row.timezone, row.recurrence, now);
-      await continueSeries(client, { ...row, user_id: userId }, next);
+      if (next) await continueSeries(client, { ...row, user_id: userId }, next);
     }
     const r = await client.query<Row>(
       `update reminders set status = 'done', updated_at = now() where id = $1 returning ${COLUMNS}`,

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { nextOccurrence, nextOccurrenceAfter, recurrenceSchema } from './recurrence.js';
+import { isInsideWindow, nextOccurrence, nextOccurrenceAfter, recurrenceSchema, resolveUntil, type Recurrence } from './recurrence.js';
+import cases from './recurrence-cases.json' with { type: 'json' };
 
 const utc = (iso: string) => new Date(iso);
-const iso = (d: Date) => d.toISOString();
+const iso = (d: Date | null) => d?.toISOString() ?? null;
 
 describe('nextOccurrence', () => {
   it('diária: mantém o horário local depois que o relógio adianta', () => {
@@ -106,5 +107,67 @@ describe('recurrenceSchema', () => {
     expect(recurrenceSchema.safeParse({ freq: 'daily', anchorTime: '25:00' }).success).toBe(false);
     expect(recurrenceSchema.safeParse({ freq: 'daily', anchorTime: '8:00' }).success).toBe(false);
     expect(recurrenceSchema.safeParse({ freq: 'daily', anchorTime: '08:00' }).success).toBe(true);
+  });
+});
+
+// Os mesmos casos travam a cópia do cálculo no front (prévia do formulário).
+describe('casos compartilhados com o front', () => {
+  it.each(cases)('$name', ({ previousDue, timezone, recurrence, after, expected }) => {
+    const parsed = recurrenceSchema.parse(recurrence);
+    expect(iso(nextOccurrenceAfter(utc(previousDue), timezone, parsed, utc(after)))).toBe(expected);
+  });
+});
+
+describe('término da série', () => {
+  const series = (first: Date, timezone: string, rec: Recurrence): Date[] => {
+    const all = [first];
+    for (let n = nextOccurrenceAfter(first, timezone, rec, first); n; n = nextOccurrenceAfter(n, timezone, rec, n)) all.push(n);
+    return all;
+  };
+
+  it('6 em 6 horas por 7 dias dá 28 avisos', () => {
+    const first = utc('2026-12-23T17:00:00Z');
+    const until = resolveUntil(first, 'America/Sao_Paulo', 'interval', { type: 'days', days: 7 });
+    const all = series(first, 'America/Sao_Paulo', { freq: 'interval', everyMinutes: 360, until });
+    expect(all).toHaveLength(28);
+    expect(iso(all.at(-1)!)).toBe('2026-12-30T11:00:00.000Z'); // 08:00 local
+  });
+
+  it('continua dando 28 avisos na semana em que o relógio adianta', () => {
+    const first = utc('2026-03-07T13:00:00Z');
+    const until = resolveUntil(first, 'America/New_York', 'interval', { type: 'days', days: 7 });
+    expect(series(first, 'America/New_York', { freq: 'interval', everyMinutes: 360, until })).toHaveLength(28);
+  });
+
+  it('todo dia por 10 dias dá 10 avisos, mesmo com mudança de horário', () => {
+    const first = utc('2026-03-07T13:00:00Z');
+    const until = resolveUntil(first, 'America/New_York', 'daily', { type: 'days', days: 10 });
+    expect(series(first, 'America/New_York', { freq: 'daily', anchorTime: '08:00', until })).toHaveLength(10);
+  });
+
+  it('término em data inclui os avisos daquele dia, no fuso do lembrete', () => {
+    const until = resolveUntil(utc('2026-12-23T17:00:00Z'), 'America/Sao_Paulo', 'interval', { type: 'date', date: '2026-12-24' });
+    expect(until).toBe('2026-12-25T03:00:00.000Z');
+  });
+});
+
+describe('isInsideWindow', () => {
+  it.each([
+    ['2026-12-23T10:59:00Z', false],
+    ['2026-12-23T11:00:00Z', true],
+    ['2026-12-24T01:00:00Z', true],
+    ['2026-12-24T01:01:00Z', false],
+  ])('%s na faixa 08:00 a 22:00 de São Paulo: %s', (at, expected) => {
+    expect(isInsideWindow(utc(at), 'America/Sao_Paulo', { start: '08:00', end: '22:00' })).toBe(expected);
+  });
+});
+
+describe('recurrenceSchema, intervalo', () => {
+  it.each([[14], [1441], [90.5]])('rejeita %s minutos', (everyMinutes) => {
+    expect(recurrenceSchema.safeParse({ freq: 'interval', everyMinutes }).success).toBe(false);
+  });
+
+  it.each([['22:00', '08:00'], ['08:00', '08:00'], ['8:00', '22:00']])('rejeita a faixa %s a %s', (start, end) => {
+    expect(recurrenceSchema.safeParse({ freq: 'interval', everyMinutes: 60, window: { start, end } }).success).toBe(false);
   });
 });

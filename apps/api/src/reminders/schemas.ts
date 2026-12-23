@@ -1,6 +1,6 @@
 import { IANAZone } from 'luxon';
 import { z } from 'zod';
-import { recurrenceSchema } from './recurrence.js';
+import { calendarFreq } from './recurrence.js';
 
 export const MAX_TITLE_CHARS = 200;
 export const MAX_NOTE_CHARS = 2000;
@@ -32,7 +32,7 @@ const timezone = z
   .refine((tz) => IANAZone.isValidZone(tz));
 
 // O cliente só escolhe a frequência; o servidor fixa o dia e o horário local da série.
-const recurrenceInput = z.object({ freq: recurrenceSchema.shape.freq });
+const recurrenceInput = z.object({ freq: calendarFreq });
 
 export const createBody = z.object({
   title,

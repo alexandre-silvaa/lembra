@@ -1,0 +1,181 @@
+[
+  {
+    "name": "6 h, passo simples",
+    "timezone": "America/Sao_Paulo",
+    "previousDue": "2026-12-23T17:00:00.000Z",
+    "after": "2026-12-23T17:00:00.000Z",
+    "recurrence": {
+      "freq": "interval",
+      "everyMinutes": 360
+    },
+    "expected": "2026-12-23T23:00:00.000Z"
+  },
+  {
+    "name": "6 h, atravessa a meia-noite",
+    "timezone": "America/Sao_Paulo",
+    "previousDue": "2026-12-23T23:00:00.000Z",
+    "after": "2026-12-23T23:00:00.000Z",
+    "recurrence": {
+      "freq": "interval",
+      "everyMinutes": 360
+    },
+    "expected": "2026-12-24T05:00:00.000Z"
+  },
+  {
+    "name": "6 h, servidor parado 2 dias",
+    "timezone": "America/Sao_Paulo",
+    "previousDue": "2026-12-23T17:00:00.000Z",
+    "after": "2026-12-25T18:10:00.000Z",
+    "recurrence": {
+      "freq": "interval",
+      "everyMinutes": 360
+    },
+    "expected": "2026-12-25T23:00:00.000Z"
+  },
+  {
+    "name": "6 h, concluído antes da hora",
+    "timezone": "America/Sao_Paulo",
+    "previousDue": "2026-12-23T17:00:00.000Z",
+    "after": "2026-12-23T12:00:00.000Z",
+    "recurrence": {
+      "freq": "interval",
+      "everyMinutes": 360
+    },
+    "expected": "2026-12-23T23:00:00.000Z"
+  },
+  {
+    "name": "15 min, série esquecida 1 ano",
+    "timezone": "America/Sao_Paulo",
+    "previousDue": "2026-12-23T17:00:00.000Z",
+    "after": "2027-12-23T17:07:00.000Z",
+    "recurrence": {
+      "freq": "interval",
+      "everyMinutes": 15
+    },
+    "expected": "2027-12-23T17:15:00.000Z"
+  },
+  {
+    "name": "2 h, faixa, inclui o fim",
+    "timezone": "America/Sao_Paulo",
+    "previousDue": "2026-12-23T23:00:00.000Z",
+    "after": "2026-12-23T23:00:00.000Z",
+    "recurrence": {
+      "freq": "interval",
+      "everyMinutes": 120,
+      "window": {
+        "start": "08:00",
+        "end": "22:00"
+      }
+    },
+    "expected": "2026-12-24T01:00:00.000Z"
+  },
+  {
+    "name": "2 h, faixa, depois do fim",
+    "timezone": "America/Sao_Paulo",
+    "previousDue": "2026-12-24T01:00:00.000Z",
+    "after": "2026-12-24T01:00:00.000Z",
+    "recurrence": {
+      "freq": "interval",
+      "everyMinutes": 120,
+      "window": {
+        "start": "08:00",
+        "end": "22:00"
+      }
+    },
+    "expected": "2026-12-24T11:00:00.000Z"
+  },
+  {
+    "name": "2 h, faixa, parado até 3 dias depois",
+    "timezone": "America/Sao_Paulo",
+    "previousDue": "2026-12-23T13:00:00.000Z",
+    "after": "2026-12-26T14:10:00.000Z",
+    "recurrence": {
+      "freq": "interval",
+      "everyMinutes": 120,
+      "window": {
+        "start": "08:00",
+        "end": "22:00"
+      }
+    },
+    "expected": "2026-12-26T15:00:00.000Z"
+  },
+  {
+    "name": "2 h, faixa, parado até a madrugada",
+    "timezone": "America/Sao_Paulo",
+    "previousDue": "2026-12-23T13:00:00.000Z",
+    "after": "2026-12-26T06:00:00.000Z",
+    "recurrence": {
+      "freq": "interval",
+      "everyMinutes": 120,
+      "window": {
+        "start": "08:00",
+        "end": "22:00"
+      }
+    },
+    "expected": "2026-12-26T11:00:00.000Z"
+  },
+  {
+    "name": "2 h, faixa, parado até depois do fim",
+    "timezone": "America/Sao_Paulo",
+    "previousDue": "2026-12-23T13:00:00.000Z",
+    "after": "2026-12-27T02:00:00.000Z",
+    "recurrence": {
+      "freq": "interval",
+      "everyMinutes": 120,
+      "window": {
+        "start": "08:00",
+        "end": "22:00"
+      }
+    },
+    "expected": "2026-12-27T11:00:00.000Z"
+  },
+  {
+    "name": "24 h, faixa",
+    "timezone": "America/Sao_Paulo",
+    "previousDue": "2026-12-23T13:00:00.000Z",
+    "after": "2026-12-23T13:00:00.000Z",
+    "recurrence": {
+      "freq": "interval",
+      "everyMinutes": 1440,
+      "window": {
+        "start": "08:00",
+        "end": "22:00"
+      }
+    },
+    "expected": "2026-12-24T11:00:00.000Z"
+  },
+  {
+    "name": "6 h, próximo igual ao término",
+    "timezone": "America/Sao_Paulo",
+    "previousDue": "2026-12-23T17:00:00.000Z",
+    "after": "2026-12-23T17:00:00.000Z",
+    "recurrence": {
+      "freq": "interval",
+      "everyMinutes": 360,
+      "until": "2026-12-23T23:00:00.000Z"
+    },
+    "expected": null
+  },
+  {
+    "name": "diária com término",
+    "timezone": "America/Sao_Paulo",
+    "previousDue": "2026-12-23T11:00:00.000Z",
+    "after": "2026-12-23T11:00:00.000Z",
+    "recurrence": {
+      "freq": "daily",
+      "until": "2026-12-24T11:00:00.000Z"
+    },
+    "expected": null
+  },
+  {
+    "name": "diária antes do término",
+    "timezone": "America/Sao_Paulo",
+    "previousDue": "2026-12-23T11:00:00.000Z",
+    "after": "2026-12-23T11:00:00.000Z",
+    "recurrence": {
+      "freq": "daily",
+      "until": "2026-12-24T11:01:00.000Z"
+    },
+    "expected": "2026-12-24T11:00:00.000Z"
+  }
+]
