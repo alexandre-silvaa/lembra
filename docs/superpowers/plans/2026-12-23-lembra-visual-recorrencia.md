@@ -183,12 +183,16 @@ Respostas 422: `'O primeiro aviso precisa estar dentro da faixa de horário.'` e
 
 **Files:**
 - Modify: `apps/web/src/shared/styles/index.css`, `apps/web/src/shared/components/{button,text-field,text-area,select,toast-region,update-prompt}/index.tsx`, `apps/web/src/features/reminders/home/{presentation.tsx,home.test.tsx}` e seus `components/`, `apps/web/src/features/reminders/history/*`, `apps/web/src/features/settings/{presentation.tsx,components/*}`, `apps/web/src/features/auth/{login,cadastro}/presentation.tsx`, `apps/web/src/test/contrast*`
-- Create: `apps/web/src/shared/components/icons/index.tsx`
+- Create: `apps/web/src/shared/components/icons/index.tsx`, `apps/web/src/features/reminders/home/components/{day-ruler,day-periods,view-switch}.tsx`, `apps/web/src/features/reminders/utils/{ruler,periods}.ts`, `apps/web/src/features/reminders/hooks/use-day-view.ts` e testes
+- Delete: `apps/web/src/features/reminders/home/components/{knot,thread,next-reminder}.tsx` (substituídos)
 
 **Interfaces:**
 - Consumes: direção registrada na spec (tarefa 1); `PasswordField` (tarefa 5).
 - Produces: tokens novos com os **mesmos nomes** de hoje; `GearIcon`, `RepeatIcon`, `CloseIcon`, `EyeIcon`, `EyeOffIcon`, `ChevronLeftIcon`, `ChevronRightIcon`, todos com `{ className?: string }` e `aria-hidden`.
 
+- Produces: `layoutRuler(items: { id: string; at: number }[], start: number, end: number, size: number, card: number): { id: string; at: number; offset: number; anchor: number }[]`, `periodOf(iso: string, timezone: string): 'dawn' | 'morning' | 'afternoon' | 'night'` e `useDayView(): ['ruler' | 'periods', (view: 'ruler' | 'periods') => void]` (chave `lembra:day-view`; valor desconhecido ou armazenamento bloqueado vale `ruler`).
+
+- [ ] **Step 0: Testes das visões:** posição proporcional ao tempo; dois lembretes no mesmo minuto não se sobrepõem e mantêm a âncora; 4:59, 5:00, 12:00 e 18:00 caem no período certo no fuso do lembrete; trocar a visão muda a tela e continua depois de recarregar; as duas visões mostram os mesmos lembretes e permitem concluir, abrir e adiar.
 - [ ] **Step 1: Testes:** contraste AA dos pares de texto com os valores novos, claro e escuro; no histórico, `cancelled` aparece como "Não concluído". Expected: FAIL.
 - [ ] **Step 2:** Aplicar tokens e layout em todas as telas; trocar o ícone de configurações pela engrenagem.
 - [ ] **Step 3:** `npm test -w apps/web`. Expected: PASS. Papéis, nomes acessíveis e comportamento não mudam; se um teste de comportamento quebrar, corrigir o código, não o teste.

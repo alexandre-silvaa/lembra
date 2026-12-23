@@ -71,9 +71,44 @@ Os dois têm botão "Fechar", fecham com Esc e ao clicar fora, e rolam por dentr
 
 ## Direção visual
 
-Será escolhida entre mockups na tarefa 1 do plano e registrada aqui antes do código. Continuam
-valendo: contraste AA, temas claro e escuro, celular primeiro, movimento só em resposta a uma ação
-e tokens só no `index.css`. O fio com nós pode mudar ou sair, se o dono preferir.
+Escolha do dono em 23/12/2026: **a régua do dia com as cores do fio**, e a pessoa pode trocar para
+**manhã, tarde e noite**. O fio com nós sai.
+
+| Token | Claro | Escuro |
+|---|---|---|
+| background | #F1F3FA | #10142E |
+| surface | #FFFFFF | #1A2046 |
+| text | #151936 | #ECEEFB |
+| text-muted | #565C7A | #A9AFD0 |
+| primary | #2A35A8 | #9BA8FF |
+| on-primary | #FFFFFF | #10142E |
+| border (divisória) | #CDD2E6 | #333B6E |
+| control (borda de campo) | #7C83A6 | #7780B8 |
+| accent (agora e atrasado; nunca texto) | #F2A900 | #F2A900 |
+| on-accent | #151936 | #151936 |
+| success | #1F7A4D | #5BD198 |
+| error | #B8223F | #FF8A9D |
+| morning | #E0E6FB | #2C3570 |
+| afternoon | #C2CCF6 | #222A5C |
+| night (e madrugada) | #232C7E | #0A0D22 |
+| on-night | #FFFFFF | #ECEEFB |
+
+Fontes atuais mantidas (Gabarito e Instrument Sans), sem pacote novo. Raio de 8 px. Escala: 14, 16,
+20, 24, 28 e 56 px.
+
+**Comum às duas visões:** seletor "Régua" e "Períodos" abaixo do cabeçalho; círculo à esquerda conclui;
+botão "Novo lembrete" no cabeçalho (computador) ou fixo embaixo (celular). "Amanhã" e os dias
+seguintes são listas. A escolha fica salva no aparelho, porque celular e computador podem preferir
+visões diferentes; o padrão é a régua.
+
+**Régua:** vertical no celular e horizontal a partir de 900 px. Atrasados e avisados ficam num bloco
+acima. Vai da hora atual até uma hora depois do último lembrete de hoje, na escala do tempo real, com
+uma linha açafrão no agora. Cartões que se sobreporiam são afastados e ligados ao seu horário por um
+traço. Sem lembrete hoje, mostra "Nada mais para hoje." no lugar da régua.
+
+**Períodos:** Madrugada (0h às 5h, só se houver lembrete), Manhã (até 12h), Tarde (até 18h) e Noite.
+Faixas empilhadas no celular e lado a lado a partir de 900 px. O atrasado de hoje fica no seu período;
+os de dias anteriores, num bloco acima. No celular, período vazio que já passou não aparece.
 
 ## Abordagens consideradas
 
