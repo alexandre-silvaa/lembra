@@ -51,6 +51,35 @@ describe('Sheet', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it('tem botão Fechar que chama onClose, e o foco inicial vai para o conteúdo', async () => {
+    const onClose = vi.fn();
+    render(
+      <Sheet open title="Adiar" onClose={onClose}>
+        <button>10 min</button>
+      </Sheet>,
+    );
+    expect(screen.getByRole('button', { name: '10 min' })).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('sem nada focável no conteúdo, o foco vai para o próprio diálogo', () => {
+    render(
+      <Sheet open title="Aviso" onClose={() => undefined}>
+        <p>Só texto</p>
+      </Sheet>,
+    );
+    expect(screen.getByRole('dialog')).toHaveFocus();
+  });
+
+  it('a página atrás não rola enquanto está aberto e volta a rolar ao fechar', async () => {
+    render(<Harness />);
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir' }));
+    expect(document.body.style.overflow).toBe('hidden');
+    await userEvent.keyboard('{Escape}');
+    expect(document.body.style.overflow).toBe('');
+  });
+
   it('fechado não renderiza nada', () => {
     render(
       <Sheet open={false} title="Adiar" onClose={() => undefined}>
