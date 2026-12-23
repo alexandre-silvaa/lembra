@@ -243,6 +243,28 @@ describe('recorrência', () => {
   });
 });
 
+describe('repetição por intervalo, concluir', () => {
+  const setRecurrence = (id: string, recurrence: object) =>
+    db.adminPool.query('update reminders set recurrence = $2::jsonb where id = $1', [id, JSON.stringify(recurrence)]);
+  const pendingDue = async () =>
+    (await db.adminPool.query("select due_at from reminders where status = 'pending'")).rows.map((r) => r.due_at.getTime());
+
+  it('concluir antes da hora cria a próxima no intervalo', async () => {
+    const { body } = await create(ana);
+    await setRecurrence(body.id, { freq: 'interval', everyMinutes: 360 });
+    await call(ana, 'POST', `/reminders/${body.id}/complete`);
+    expect(await pendingDue()).toEqual([new Date(body.dueAt).getTime() + 6 * 3_600_000]);
+  });
+
+  it('concluir o último aviso não cria próxima', async () => {
+    const { body } = await create(ana);
+    const until = new Date(new Date(body.dueAt).getTime() + 3_600_000).toISOString();
+    await setRecurrence(body.id, { freq: 'interval', everyMinutes: 360, until });
+    expect((await call(ana, 'POST', `/reminders/${body.id}/complete`)).statusCode).toBe(200);
+    expect(await pendingDue()).toEqual([]);
+  });
+});
+
 describe('série recorrente', () => {
   async function sentWithNext() {
     const { body } = await create(ana, { recurrence: { freq: 'daily' } });

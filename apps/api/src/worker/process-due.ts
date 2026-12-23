@@ -5,7 +5,7 @@ import { withTx } from '../db/pool.js';
 import type { PushPayload, PushResult, PushSender } from '../push/sender.js';
 import { signActionToken } from '../reminders/action-token.js';
 import { nextOccurrenceAfter, type Recurrence } from '../reminders/recurrence.js';
-import { continueSeries } from '../reminders/series.js';
+import { continueSeries, supersedePrevious } from '../reminders/series.js';
 
 export const DEFAULT_BATCH_SIZE = 50;
 export const DEFAULT_MAX_ATTEMPTS = 6;
@@ -194,6 +194,7 @@ async function deliver(
 
   const payload: PushPayload = {
     reminderId: row.id,
+    tag: row.recurrence?.freq === 'interval' ? row.series_id : row.id,
     title,
     body,
     actionToken: signActionToken(deps.actionSecret, { userId: row.user_id, reminderId: row.id }, now),
@@ -222,6 +223,7 @@ async function deliver(
 
   if (anyOk) {
     await client.query(`update reminders set status = 'sent', sent_at = $2, updated_at = $2 where id = $1`, [row.id, now]);
+    if (row.recurrence?.freq === 'interval') await supersedePrevious(client, row, now);
     if (next && row.recurrence) await continueSeries(client, row, next);
     return 'sent';
   }

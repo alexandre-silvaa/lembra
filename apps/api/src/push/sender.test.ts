@@ -8,6 +8,7 @@ const payload = {
   reminderId: '11111111-1111-4111-8111-111111111111',
   title: 'Dentista 🦷',
   body: 'Agora, às 14:30',
+  tag: 'r1',
   actionToken: 'token-de-acao-de-teste',
   actions: [
     { action: 'snooze' as const, title: 'Adiar 10 min' },

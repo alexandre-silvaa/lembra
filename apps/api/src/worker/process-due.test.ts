@@ -135,6 +135,7 @@ describe('envio', () => {
     expect(verifyActionToken(ACTION_SECRET, actionToken, clock)).toEqual({ userId: u.id, reminderId: id });
     expect(rest).toEqual({
       reminderId: id,
+      tag: id,
       title: 'Dentista 🦷',
       body: 'Agora, às 12:00',
       actions: [
@@ -429,6 +430,114 @@ describe('recorrência', () => {
     await seedReminder(u);
     await processDueReminders(deps(new FakeSender()));
     expect(await count()).toBe(1);
+  });
+});
+
+describe('repetição por intervalo', () => {
+  const every6h: Recurrence = { freq: 'interval', everyMinutes: 360 };
+  const HOUR = 3600;
+  const SERIES = '11111111-1111-4111-8111-111111111111';
+  const seed = (u: User, o: ReminderSeed) => seedReminder(u, { recurrence: every6h, seriesId: SERIES, ...o });
+  const pending = async () =>
+    (await db.adminPool.query("select id, due_at from reminders where status = 'pending' order by due_at")).rows as {
+      id: string;
+      due_at: Date;
+    }[];
+
+  it('enviar o aviso novo cancela o anterior não concluído e agenda o próximo', async () => {
+    const u = await seedUser();
+    await seedSub(u);
+    const previous = await seed(u, { status: 'sent', dueAt: sec(-6 * HOUR) });
+    const current = await seed(u, { dueAt: T0 });
+    await processDueReminders(deps(new FakeSender()));
+    expect((await row(previous)).status).toBe('cancelled');
+    expect((await row(current)).status).toBe('sent');
+    expect((await pending()).map((r) => r.due_at)).toEqual([sec(6 * HOUR)]);
+  });
+
+  it('o anterior já concluído continua concluído', async () => {
+    const u = await seedUser();
+    await seedSub(u);
+    const previous = await seed(u, { status: 'done', dueAt: sec(-6 * HOUR) });
+    await seed(u, { dueAt: T0 });
+    await processDueReminders(deps(new FakeSender()));
+    expect((await row(previous)).status).toBe('done');
+  });
+
+  it('anterior adiado para depois do novo também é substituído, e a série continua', async () => {
+    const u = await seedUser();
+    await seedSub(u);
+    const snoozed = await seed(u, { dueAt: sec(-6 * HOUR), notifyAt: sec(HOUR) });
+    await seed(u, { dueAt: T0 });
+    await processDueReminders(deps(new FakeSender()));
+    expect((await row(snoozed)).status).toBe('cancelled');
+    expect((await pending()).map((r) => r.due_at)).toEqual([sec(6 * HOUR)]);
+  });
+
+  it('adiado que dispara antes do próximo não cria segunda pendente nem cancela a próxima', async () => {
+    const u = await seedUser();
+    await seedSub(u);
+    const snoozed = await seed(u, { dueAt: sec(-HOUR), notifyAt: T0 });
+    const next = await seed(u, { dueAt: sec(5 * HOUR) });
+    await processDueReminders(deps(new FakeSender()));
+    expect((await row(snoozed)).status).toBe('sent');
+    expect((await pending()).map((r) => r.id)).toEqual([next]);
+  });
+
+  it('falha de entrega com nova tentativa não cancela o anterior', async () => {
+    const u = await seedUser();
+    await seedSub(u);
+    const previous = await seed(u, { status: 'sent', dueAt: sec(-6 * HOUR) });
+    await seed(u, { dueAt: T0 });
+    expect(await processDueReminders(deps(new FakeSender(() => 'retry')))).toMatchObject({ retried: 1 });
+    expect((await row(previous)).status).toBe('sent');
+  });
+
+  it('não toca em outra série', async () => {
+    const u = await seedUser();
+    await seedSub(u);
+    const other = await seedReminder(u, { recurrence: every6h, status: 'sent', dueAt: sec(-6 * HOUR) });
+    await seed(u, { dueAt: T0 });
+    await processDueReminders(deps(new FakeSender()));
+    expect((await row(other)).status).toBe('sent');
+  });
+
+  it('diária não cancela a anterior', async () => {
+    const u = await seedUser();
+    await seedSub(u);
+    const previous = await seed(u, { recurrence: { freq: 'daily' }, status: 'sent', dueAt: sec(-24 * HOUR) });
+    await seed(u, { recurrence: { freq: 'daily' }, dueAt: T0 });
+    await processDueReminders(deps(new FakeSender()));
+    expect((await row(previous)).status).toBe('sent');
+  });
+
+  it('último aviso: envia e não cria próxima', async () => {
+    const u = await seedUser();
+    await seedSub(u);
+    const last = await seed(u, { recurrence: { ...every6h, until: sec(6 * HOUR).toISOString() }, dueAt: T0 });
+    await processDueReminders(deps(new FakeSender()));
+    expect((await row(last)).status).toBe('sent');
+    expect(await pending()).toEqual([]);
+  });
+
+  it('parado por 2 dias: um envio só e a próxima no horário original', async () => {
+    const u = await seedUser();
+    await seedSub(u);
+    await seed(u, { dueAt: sec(-49 * HOUR) });
+    const sender = new FakeSender();
+    await processDueReminders(deps(sender));
+    expect(sender.calls).toHaveLength(1);
+    expect((await pending()).map((r) => r.due_at)).toEqual([sec(5 * HOUR)]);
+  });
+
+  it('a tag da notificação é a série no intervalo e o lembrete nas demais', async () => {
+    const u = await seedUser();
+    await seedSub(u);
+    await seed(u, { dueAt: sec(-10) });
+    const daily = await seedReminder(u, { recurrence: { freq: 'daily' }, dueAt: sec(-5) });
+    const sender = new FakeSender();
+    await processDueReminders(deps(sender));
+    expect(sender.calls.map((c) => c.payload.tag)).toEqual([SERIES, daily]);
   });
 });
 

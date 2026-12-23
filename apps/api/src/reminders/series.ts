@@ -25,3 +25,19 @@ export async function continueSeries(client: PoolClient, row: SeriesSource, next
     [row.user_id, row.series_id, row.title_enc, row.note_enc, next, row.timezone, JSON.stringify(row.recurrence), row.id],
   );
 }
+
+/**
+ * Na repetição por intervalo só o aviso mais recente fica ativo: os anteriores não concluídos (enviados ou
+ * adiados) vão para o histórico. Roda antes de `continueSeries`: um adiado ainda pendente impediria a próxima.
+ */
+export async function supersedePrevious(
+  client: PoolClient,
+  row: { id: string; series_id: string; due_at: Date },
+  now: Date,
+): Promise<void> {
+  await client.query(
+    `update reminders set status = 'cancelled', updated_at = $4
+     where series_id = $1 and id <> $2 and due_at < $3 and status in ('sent', 'pending')`,
+    [row.series_id, row.id, row.due_at, now],
+  );
+}

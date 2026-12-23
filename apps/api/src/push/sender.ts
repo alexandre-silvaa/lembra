@@ -6,6 +6,8 @@ export type PushSubscriptionInput = { endpoint: string; keys: { p256dh: string; 
 
 export type PushPayload = {
   reminderId: string;
+  /** Notificações com a mesma tag se substituem no aparelho. */
+  tag: string;
   title: string;
   body: string;
   /** Autoriza só adiar e concluir este lembrete, sem cookie (service worker com o app fechado). */
