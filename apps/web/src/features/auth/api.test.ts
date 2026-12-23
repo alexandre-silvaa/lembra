@@ -11,13 +11,13 @@ describe('authApi', () => {
       mswHttp.post('/api/auth/login', () => HttpResponse.json({ id: 'u1' })),
       mswHttp.get('/api/me', () => HttpResponse.json(ana)),
     );
-    await expect(authApi.login({ email: 'ana@exemplo.com', password: 'senha-bem-longa-1' })).resolves.toEqual(ana);
+    await expect(authApi.login({ email: 'ana@exemplo.com', password: 'Senha-bem-longa-1' })).resolves.toEqual(ana);
   });
 
   it('register devolve o usuário criado', async () => {
     server.use(mswHttp.post('/api/auth/register', () => HttpResponse.json(ana, { status: 201 })));
     await expect(
-      authApi.register({ email: 'ana@exemplo.com', password: 'senha-bem-longa-1', timezone: 'America/Sao_Paulo' }),
+      authApi.register({ email: 'ana@exemplo.com', password: 'Senha-bem-longa-1', timezone: 'America/Sao_Paulo' }),
     ).resolves.toEqual(ana);
   });
 

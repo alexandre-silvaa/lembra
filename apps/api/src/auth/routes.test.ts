@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import { loadConfig } from '../config.js';
 import { setupTestDb, type TestDb } from '../db/test-db.js';
+import { hashPassword } from './passwords.js';
 
 // Estes testes exercitam as rotas, não o limite (que tem testes próprios): o limitador sempre permite.
 const allowAll = { consume: async () => ({ allowed: true, remaining: 99, retryAfterSec: 0 }) };
@@ -24,7 +25,7 @@ const env = {
   VAPID_SUBJECT: 'mailto:contato@exemplo.com',
 };
 
-const credentials = { email: 'ana@exemplo.com', password: 'senha-bem-longa-1' };
+const credentials = { email: 'ana@exemplo.com', password: 'Senha-bem-longa-1' };
 const registration = { ...credentials, timezone: 'America/Sao_Paulo' };
 
 type Res = Awaited<ReturnType<FastifyInstance['inject']>>;
@@ -85,8 +86,35 @@ describe('POST /auth/register', () => {
   it('senha curta, fuso inválido e corpo malformado dão 422', async () => {
     expect((await register({ ...registration, password: '123456789' })).statusCode).toBe(422);
     expect((await register({ ...registration, timezone: 'Marte/Olimpo' })).statusCode).toBe(422);
-    expect((await register({ email: 'nao-e-email', password: 'senha-bem-longa-1', timezone: 'UTC' })).statusCode).toBe(422);
+    expect((await register({ email: 'nao-e-email', password: 'Senha-bem-longa-1', timezone: 'UTC' })).statusCode).toBe(422);
     expect((await register({})).statusCode).toBe(422);
+  });
+
+  it.each([
+    ['sem maiúscula', 'senha-bem-longa-1'],
+    ['sem minúscula', 'SENHA-BEM-LONGA-1'],
+    ['sem número', 'Senha-bem-longa'],
+    ['sem caractere especial', 'SenhaBemLonga1'],
+    ['espaço não conta como especial', 'Senha bem longa 1'],
+    ['curta', 'Senha-1'],
+  ])('senha %s dá 422 com a regra na mensagem', async (_name, password) => {
+    const res = await register({ ...registration, password });
+    expect(res.statusCode).toBe(422);
+    expect(res.json().message).toBe(
+      'A senha precisa ter pelo menos 10 caracteres, com maiúscula, minúscula, número e caractere especial.',
+    );
+    expect(res.json().issues).toEqual([{ path: ['password'], code: 'custom' }]);
+  });
+
+  it('letra acentuada conta como maiúscula', async () => {
+    expect((await register({ ...registration, password: 'Árvore-verde-1' })).statusCode).toBe(201);
+  });
+
+  it('conta antiga com senha fraca continua entrando', async () => {
+    await register();
+    await db.adminPool.query('update users set password_hash = $1', [await hashPassword('senhafraca')]);
+    const res = await app.inject({ method: 'POST', url: '/auth/login', payload: { email: 'ana@exemplo.com', password: 'senhafraca' } });
+    expect(res.statusCode).toBe(200);
   });
 
   it('recusa senha absurdamente longa (evita gastar CPU no argon2)', async () => {
@@ -227,7 +255,7 @@ describe('POST /auth/refresh e /auth/logout', () => {
     const outra = await app.inject({
       method: 'POST',
       url: '/auth/register',
-      payload: { email: 'outra@exemplo.com', password: 'senha-bem-longa-1', timezone: 'UTC' },
+      payload: { email: 'outra@exemplo.com', password: 'Senha-bem-longa-1', timezone: 'UTC' },
     });
     const sub = (userId: string, endpoint: string) =>
       db.adminPool.query(

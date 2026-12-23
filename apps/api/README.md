@@ -120,7 +120,7 @@ Tudo em JSON. Rotas "com sessão" exigem o cookie `access`; as que alteram dados
 
 Erros: `401` sem sessão válida, `403` sem CSRF, `404` para recurso inexistente **ou de outro usuário**, `422 { message, issues: [{ path, code }] }` para dados inválidos (sem repetir o valor enviado), `429` com `Retry-After`, `503` se o Redis cair numa rota de `/auth`.
 
-Limites principais: título até 200 e nota até 2000 caracteres (um emoji vale um); `dueAt` até 1 minuto no passado; corpo até 100 KB; senha de 10 a 256 caracteres.
+Limites principais: título até 200 e nota até 2000 caracteres (um emoji vale um); `dueAt` até 1 minuto no passado; corpo até 100 KB; senha de 10 a 256 caracteres, com maiúscula, minúscula, número e caractere especial (só no cadastro).
 
 ## Segurança
 

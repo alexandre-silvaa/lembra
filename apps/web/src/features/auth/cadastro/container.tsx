@@ -1,10 +1,11 @@
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useState, type FormEvent } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import { useRequestHandler, useSingleFlight } from '@/shared/hooks';
 import { detectTimezone } from '@/shared/utils/detect-timezone';
 import { useSession } from '../session/use-session';
+import { checkPassword } from '../utils/password-rules';
 import CadastroPresentation from './presentation';
 import { cadastroSchema, type CadastroFormSchema } from './schema';
 
@@ -17,8 +18,11 @@ export default function CadastroContainer() {
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors },
   } = useForm<CadastroFormSchema>({ resolver: yupResolver(cadastroSchema) });
+
+  const password = useWatch({ control, name: 'password' });
 
   const submit = handleSubmit((values) =>
     performRequestWithHandlers({
@@ -44,6 +48,7 @@ export default function CadastroContainer() {
         password: errors.password?.message,
         confirmPassword: errors.confirmPassword?.message,
       }}
+      rules={checkPassword(password ?? '')}
       register={register}
     />
   );

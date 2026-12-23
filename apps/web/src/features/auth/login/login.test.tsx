@@ -29,7 +29,7 @@ describe('tela de entrar', () => {
       }),
     );
     const { router } = renderRoute('/entrar');
-    await fill('ana@exemplo.com', 'senha-bem-longa-1');
+    await fill('ana@exemplo.com', 'Senha-bem-longa-1');
     await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
     await screen.findByRole('heading', { name: 'lembra' });
     expect(router.state.location.pathname).toBe('/');
@@ -50,7 +50,7 @@ describe('tela de entrar', () => {
       }),
     );
     renderRoute('/entrar');
-    await fill('ana@exemplo.com', 'senha-bem-longa-1');
+    await fill('ana@exemplo.com', 'Senha-bem-longa-1');
     await userEvent.dblClick(screen.getByRole('button', { name: 'Entrar' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('E-mail ou senha incorretos.');
     expect(calls).toBe(1);
@@ -70,7 +70,7 @@ describe('tela de entrar', () => {
       mswHttp.post('/api/auth/login', () => new HttpResponse(null, { status: 429, headers: { 'retry-after': '42' } })),
     );
     renderRoute('/entrar');
-    await fill('ana@exemplo.com', 'senha-bem-longa-1');
+    await fill('ana@exemplo.com', 'Senha-bem-longa-1');
     await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Muitas tentativas. Tente de novo em 42 segundos.');
   });
@@ -79,5 +79,36 @@ describe('tela de entrar', () => {
     anonymous();
     renderRoute('/entrar');
     expect(await screen.findByRole('link', { name: 'Criar conta' })).toHaveAttribute('href', '/cadastro');
+  });
+
+  it('Mostrar senha revela o texto, não envia o formulário e volta a ocultar', async () => {
+    anonymous();
+    renderRoute('/entrar');
+    await fill('ana@exemplo.com', 'fraca');
+    const password = screen.getByLabelText('Senha');
+    expect(password).toHaveAttribute('type', 'password');
+    await userEvent.click(screen.getByRole('button', { name: 'Mostrar senha' }));
+    expect(password).toHaveAttribute('type', 'text');
+    expect(password).toHaveValue('fraca');
+    await userEvent.click(screen.getByRole('button', { name: 'Ocultar senha' }));
+    expect(password).toHaveAttribute('type', 'password');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('não mostra as regras e envia uma senha fraca (contas antigas)', async () => {
+    let body: unknown;
+    server.use(
+      mswHttp.get('/api/me', () => new HttpResponse(null, { status: 401 })),
+      mswHttp.post('/api/auth/login', async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ message: 'E-mail ou senha incorretos.' }, { status: 401 });
+      }),
+    );
+    renderRoute('/entrar');
+    await fill('ana@exemplo.com', 'fraca');
+    expect(screen.queryByRole('list', { name: 'Regras da senha' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+    await screen.findByRole('alert');
+    expect(body).toMatchObject({ password: 'fraca' });
   });
 });

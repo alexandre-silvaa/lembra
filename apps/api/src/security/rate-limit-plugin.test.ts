@@ -124,7 +124,7 @@ describe('cadastro', () => {
         method: 'POST',
         url: '/auth/register',
         remoteAddress: '10.0.0.1',
-        payload: { email: `u${i}@exemplo.com`, password: 'senha-bem-longa-1', timezone: 'UTC' },
+        payload: { email: `u${i}@exemplo.com`, password: 'Senha-bem-longa-1', timezone: 'UTC' },
       });
       statuses.push(res.statusCode);
     }
@@ -148,7 +148,7 @@ describe('limite global e por usuário', () => {
         method: 'POST',
         url: '/auth/register',
         remoteAddress: ip,
-        payload: { email, password: 'senha-bem-longa-1', timezone: 'UTC' },
+        payload: { email, password: 'Senha-bem-longa-1', timezone: 'UTC' },
       });
       return { access: res.cookies.find((c) => c.name === 'access')!.value };
     };

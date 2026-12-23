@@ -176,10 +176,10 @@ describe('integrado ao app completo', () => {
     const reg = await full.inject({
       method: 'POST',
       url: '/auth/register',
-      payload: { email: 'ana@exemplo.com', password: 'senha-bem-longa-1', timezone: 'UTC' },
+      payload: { email: 'ana@exemplo.com', password: 'Senha-bem-longa-1', timezone: 'UTC' },
     });
     const cookie = (name: string) => reg.cookies.find((c) => c.name === name)!.value;
-    await full.inject({ method: 'POST', url: '/auth/login', payload: { email: 'ana@exemplo.com', password: 'senha-bem-longa-1' } });
+    await full.inject({ method: 'POST', url: '/auth/login', payload: { email: 'ana@exemplo.com', password: 'Senha-bem-longa-1' } });
     await full.inject({ method: 'POST', url: '/auth/login', payload: { email: 'ana@exemplo.com', password: 'senha-errada-123' } });
     const created = await full.inject({
       method: 'POST',
@@ -201,7 +201,7 @@ describe('integrado ao app completo', () => {
     const reg = await full.inject({
       method: 'POST',
       url: '/auth/register',
-      payload: { email: 'acao@exemplo.com', password: 'senha-bem-longa-1', timezone: 'UTC' },
+      payload: { email: 'acao@exemplo.com', password: 'Senha-bem-longa-1', timezone: 'UTC' },
     });
     const cookie = (name: string) => reg.cookies.find((c) => c.name === name)!.value;
     const created = await full.inject({

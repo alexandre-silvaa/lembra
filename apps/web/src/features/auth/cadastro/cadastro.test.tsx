@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http as mswHttp, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -26,17 +26,17 @@ describe('tela de cadastro', () => {
       }),
     );
     renderRoute('/cadastro');
-    await fill('senha-bem-longa-1', 'senha-bem-longa-1');
+    await fill('Senha-bem-longa-1', 'Senha-bem-longa-1');
     await userEvent.click(screen.getByRole('button', { name: 'Criar conta' }));
     await screen.findByRole('heading', { name: 'lembra' });
-    expect(body).toMatchObject({ email: 'ana@exemplo.com', password: 'senha-bem-longa-1' });
+    expect(body).toMatchObject({ email: 'ana@exemplo.com', password: 'Senha-bem-longa-1' });
     expect((body as { timezone: string }).timezone).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
   });
 
   it('senha curta e confirmação diferente mostram erro no campo', async () => {
     server.use(mswHttp.get('/api/me', () => new HttpResponse(null, { status: 401 })));
     renderRoute('/cadastro');
-    await fill('123456789', 'outra');
+    await fill('Senha-1', 'outra');
     await userEvent.click(screen.getByRole('button', { name: 'Criar conta' }));
     expect(await screen.findByText('A senha precisa de pelo menos 10 caracteres.')).toBeInTheDocument();
     expect(screen.getByText('As senhas não conferem.')).toBeInTheDocument();
@@ -50,8 +50,33 @@ describe('tela de cadastro', () => {
       ),
     );
     renderRoute('/cadastro');
-    await fill('senha-bem-longa-1', 'senha-bem-longa-1');
+    await fill('Senha-bem-longa-1', 'Senha-bem-longa-1');
     await userEvent.click(screen.getByRole('button', { name: 'Criar conta' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Este e-mail já tem cadastro.');
+  });
+
+  it('marca cada regra da senha enquanto a pessoa digita, com texto além da cor', async () => {
+    server.use(mswHttp.get('/api/me', () => new HttpResponse(null, { status: 401 })));
+    renderRoute('/cadastro');
+    const password = await screen.findByLabelText('Senha');
+    const rule = (name: string) => within(screen.getByRole('list', { name: 'Regras da senha' })).getByText(name).closest('li')!;
+    expect(rule('Letra maiúscula')).toHaveTextContent('falta');
+    await userEvent.type(password, 'Ab');
+    expect(rule('Letra maiúscula')).toHaveTextContent('cumprida');
+    expect(rule('Letra minúscula')).toHaveTextContent('cumprida');
+    expect(rule('Número')).toHaveTextContent('falta');
+  });
+
+  it('senha sem número não é enviada e o campo explica', async () => {
+    let calls = 0;
+    server.use(
+      mswHttp.get('/api/me', () => new HttpResponse(null, { status: 401 })),
+      mswHttp.post('/api/auth/register', () => (calls++, HttpResponse.json(ana, { status: 201 }))),
+    );
+    renderRoute('/cadastro');
+    await fill('Senha-bem-longa', 'Senha-bem-longa');
+    await userEvent.click(screen.getByRole('button', { name: 'Criar conta' }));
+    expect(await screen.findByText('A senha precisa cumprir todas as regras abaixo.')).toBeInTheDocument();
+    expect(calls).toBe(0);
   });
 });

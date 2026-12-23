@@ -15,7 +15,9 @@ export class EmailTakenError extends Error {
 
 export class WeakPasswordError extends Error {
   constructor() {
-    super(`A senha precisa ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`);
+    super(
+      `A senha precisa ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres, com maiúscula, minúscula, número e caractere especial.`,
+    );
   }
 }
 
@@ -49,12 +51,17 @@ export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
+/** As mesmas regras do cadastro no front. Só vale para senhas novas: o login não confere a força. */
+export const isStrongPassword = (password: string): boolean =>
+  [...password].length >= MIN_PASSWORD_LENGTH &&
+  [/\p{Lu}/u, /\p{Ll}/u, /\p{Nd}/u, /[^\p{L}\p{N}\s]/u].every((rule) => rule.test(password));
+
 export async function registerUser(
   pool: Pool,
   masterKey: Buffer,
   input: RegisterInput,
 ): Promise<{ id: string }> {
-  if ([...input.password].length < MIN_PASSWORD_LENGTH) throw new WeakPasswordError();
+  if (!isStrongPassword(input.password)) throw new WeakPasswordError();
   if (!IANAZone.isValidZone(input.timezone)) throw new InvalidTimezoneError();
 
   const passwordHash = await hashPassword(input.password);

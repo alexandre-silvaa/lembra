@@ -24,7 +24,7 @@ export async function signUp(app: FastifyInstance, email: string): Promise<Sessi
   const res = await app.inject({
     method: 'POST',
     url: '/auth/register',
-    payload: { email, password: 'senha-bem-longa-1', timezone: 'America/Sao_Paulo' },
+    payload: { email, password: 'Senha-bem-longa-1', timezone: 'America/Sao_Paulo' },
   });
   const cookie = (name: string) => res.cookies.find((c) => c.name === name)!.value;
   return { access: cookie('access'), csrf: cookie('csrf'), id: res.json().id };

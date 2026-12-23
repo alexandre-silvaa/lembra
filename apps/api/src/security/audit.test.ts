@@ -14,7 +14,7 @@ let db: TestDb;
 let app: FastifyInstance;
 let call: ReturnType<typeof makeCall>;
 
-const registration = { email: 'ana@exemplo.com', password: 'senha-bem-longa-1', timezone: 'UTC' };
+const registration = { email: 'ana@exemplo.com', password: 'Senha-bem-longa-1', timezone: 'UTC' };
 const events = async () =>
   (await db.adminPool.query('select event, user_id, ip, meta from audit_log order by id')).rows as {
     event: string;

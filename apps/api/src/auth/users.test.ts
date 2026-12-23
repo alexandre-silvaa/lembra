@@ -17,7 +17,7 @@ const master = generateDataKey();
 const now = new Date('2026-12-14T12:00:00Z');
 const plusMinutes = (d: Date, m: number) => new Date(d.getTime() + m * 60_000);
 
-const valid = { email: 'ana@exemplo.com', password: 'senha-bem-longa-1', timezone: 'America/Sao_Paulo' };
+const valid = { email: 'ana@exemplo.com', password: 'Senha-bem-longa-1', timezone: 'America/Sao_Paulo' };
 const good = { email: valid.email, password: valid.password };
 const bad = { email: valid.email, password: 'senha-errada-123' };
 
@@ -68,7 +68,7 @@ describe('registerUser', () => {
 
   it('recusa senha com 9 caracteres e fuso inexistente', async () => {
     await expect(
-      registerUser(db.appPool, master, { ...valid, password: '123456789' }),
+      registerUser(db.appPool, master, { ...valid, password: 'Senha-lo1' }),
     ).rejects.toBeInstanceOf(WeakPasswordError);
     await expect(
       registerUser(db.appPool, master, { ...valid, timezone: 'Marte/Olimpo' }),
@@ -77,7 +77,7 @@ describe('registerUser', () => {
 
   it('aceita senha com exatamente 10 caracteres', async () => {
     await expect(
-      registerUser(db.appPool, master, { ...valid, password: '1234567890' }),
+      registerUser(db.appPool, master, { ...valid, password: 'Senha-lon1' }),
     ).resolves.toHaveProperty('id');
   });
 

@@ -11,10 +11,10 @@ import {
   EmailTakenError,
   InvalidCredentialsError,
   InvalidTimezoneError,
-  MIN_PASSWORD_LENGTH,
   normalizeEmail,
   registerUser,
   WeakPasswordError,
+  isStrongPassword,
 } from './users.js';
 
 const logoutBody = z.object({ endpoint: z.string().min(1).max(2048).optional() }).strict();
@@ -24,10 +24,7 @@ const MAX_PASSWORD_LENGTH = 256;
 
 const registerBody = z.object({
   email: z.string().trim().max(254).pipe(z.email()),
-  password: z
-    .string()
-    .max(MAX_PASSWORD_LENGTH)
-    .refine((p) => [...p].length >= MIN_PASSWORD_LENGTH),
+  password: z.string().max(MAX_PASSWORD_LENGTH).refine(isStrongPassword),
   timezone: z.string().min(1).max(64),
 });
 
@@ -50,7 +47,11 @@ export const authRoutes: FastifyPluginAsync<{ config: Config; pool: Pool; audit:
     { config: { rateLimit: { limit: 3, windowMs: HOUR, by: 'ip', failClosed: true } } },
     async (request, reply) => {
       const body = registerBody.safeParse(request.body);
-      if (!body.success) return validationFailed(reply, body.error);
+      if (!body.success) {
+        // Só a senha é fraca: a mensagem diz a regra, em vez do genérico.
+        const weak = body.error.issues.every((issue) => issue.path[0] === 'password' && issue.code === 'custom');
+        return validationFailed(reply, body.error, weak ? new WeakPasswordError().message : undefined);
+      }
       try {
         const { id } = await registerUser(pool, config.masterKey, body.data);
         app.setSessionCookies(reply, await issueSession(pool, config, id, new Date()));

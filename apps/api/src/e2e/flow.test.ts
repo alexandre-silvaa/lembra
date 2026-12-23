@@ -44,7 +44,7 @@ function as(c: Cookies | null, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url:
   });
 }
 
-const credentials = (email: string) => ({ email, password: 'senha-bem-longa-1' });
+const credentials = (email: string) => ({ email, password: 'Senha-bem-longa-1' });
 
 async function signUpAndLogin(email: string): Promise<{ id: string; cookies: Cookies }> {
   const reg = await app.inject({

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import Button from '@/shared/components/button';
 import TextField from '@/shared/components/text-field';
+import PasswordField from '../components/password-field';
 import type { ILoginPresentation } from './types';
 
 export default function LoginPresentation({ onSubmit, loading, errors, register }: ILoginPresentation) {
@@ -9,9 +10,8 @@ export default function LoginPresentation({ onSubmit, loading, errors, register 
       <h1 className="font-display text-3xl font-bold">Entrar</h1>
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
         <TextField label="E-mail" type="email" autoComplete="email" error={errors.email} {...register('email')} />
-        <TextField
+        <PasswordField
           label="Senha"
-          type="password"
           autoComplete="current-password"
           error={errors.password}
           {...register('password')}

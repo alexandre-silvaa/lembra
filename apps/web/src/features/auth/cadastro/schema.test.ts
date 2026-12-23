@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { cadastroSchema } from './schema';
 
-const ok = { email: 'ana@exemplo.com', password: 'senha-bem-longa-1', confirmPassword: 'senha-bem-longa-1' };
+const ok = { email: 'ana@exemplo.com', password: 'Senha-bem-longa-1', confirmPassword: 'Senha-bem-longa-1' };
 
 describe('cadastroSchema', () => {
   it('aceita dados válidos', async () => {
     await expect(cadastroSchema.isValid(ok)).resolves.toBe(true);
   });
   it('senha de 9 caracteres é recusada e de 10 passa', async () => {
-    await expect(cadastroSchema.validate({ ...ok, password: '123456789', confirmPassword: '123456789' })).rejects.toThrow(
+    await expect(cadastroSchema.validate({ ...ok, password: 'Senha-lo1', confirmPassword: 'Senha-lo1' })).rejects.toThrow(
       'A senha precisa de pelo menos 10 caracteres.',
     );
-    await expect(cadastroSchema.isValid({ ...ok, password: '1234567890', confirmPassword: '1234567890' })).resolves.toBe(true);
+    await expect(cadastroSchema.isValid({ ...ok, password: 'Senha-lon1', confirmPassword: 'Senha-lon1' })).resolves.toBe(true);
   });
   it('senha acima de 256 caracteres é recusada', async () => {
     const long = 'a'.repeat(257);

@@ -33,7 +33,7 @@ beforeEach(async () => {
   await db.adminPool.query('truncate users cascade');
   ({ id: userId } = await registerUser(db.appPool, generateDataKey(), {
     email: 'ana@exemplo.com',
-    password: 'senha-bem-longa-1',
+    password: 'Senha-bem-longa-1',
     timezone: 'UTC',
   }));
 });
