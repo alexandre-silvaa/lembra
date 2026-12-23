@@ -7,28 +7,42 @@ export type SeriesSource = {
   title_enc: Buffer;
   note_enc: Buffer | null;
   timezone: string;
+  due_at: Date;
   recurrence: unknown;
 };
 
 /**
- * Cria a próxima ocorrência de uma série, a menos que ela já tenha outra pendente (fora a própria
- * linha de origem). Única fonte dessa regra: o worker e "concluir" passam por aqui, e dois caminhos
- * (enviar e depois adiar e concluir) nunca podem deixar duas pendentes na mesma série.
+ * A partir de quando procurar a próxima ocorrência: agora ou, se a pessoa já concluiu antes da hora uma
+ * ocorrência futura, o horário dela. Sem isso, um adiado mais antigo agendaria de novo a que já foi feita.
+ */
+export async function resumeAfter(client: PoolClient, row: { id: string; series_id: string }, now: Date): Promise<Date> {
+  const r = await client.query<{ due_at: Date | null }>(
+    "select max(due_at) as due_at from reminders where series_id = $1 and id <> $2 and status <> 'pending'",
+    [row.series_id, row.id],
+  );
+  const handled = r.rows[0]?.due_at;
+  return handled && handled > now ? handled : now;
+}
+
+/**
+ * Cria a próxima ocorrência de uma série, a menos que ela já tenha outra pendente mais nova que a linha de
+ * origem. Uma mais antiga foi adiada e não conta: ela pode estar marcada para amanhã, e a série ficaria muda
+ * até lá. Única fonte dessa regra: o worker, "concluir" e a edição passam por aqui.
  */
 export async function continueSeries(client: PoolClient, row: SeriesSource, next: Date): Promise<void> {
   await client.query(
     `insert into reminders (user_id, series_id, title_enc, note_enc, due_at, timezone, recurrence, notify_at)
      select $1::uuid, $2::uuid, $3::bytea, $4::bytea, $5::timestamptz, $6::text, $7::jsonb, $5::timestamptz
      where not exists (
-       select 1 from reminders where series_id = $2::uuid and status = 'pending' and id <> $8::uuid
+       select 1 from reminders where series_id = $2::uuid and status = 'pending' and id <> $8::uuid and due_at > $9::timestamptz
      )`,
-    [row.user_id, row.series_id, row.title_enc, row.note_enc, next, row.timezone, JSON.stringify(row.recurrence), row.id],
+    [row.user_id, row.series_id, row.title_enc, row.note_enc, next, row.timezone, JSON.stringify(row.recurrence), row.id, row.due_at],
   );
 }
 
 /**
  * Na repetição por intervalo só o aviso mais recente fica ativo: os anteriores não concluídos (enviados ou
- * adiados) vão para o histórico. Roda antes de `continueSeries`: um adiado ainda pendente impediria a próxima.
+ * adiados) vão para o histórico. Só depois de um envio que deu certo: numa falha, o adiado ainda vai tocar.
  */
 export async function supersedePrevious(
   client: PoolClient,

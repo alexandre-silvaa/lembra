@@ -493,6 +493,29 @@ describe('repetição por intervalo', () => {
     expect((await row(previous)).status).toBe('sent');
   });
 
+  it.each([
+    ['sem aparelho inscrito', false],
+    ['na última tentativa de entrega', true],
+  ])('falha %s: um anterior adiado para amanhã não cala a série nem é descartado', async (_name, subscribed) => {
+    const u = await seedUser();
+    if (subscribed) await seedSub(u);
+    const snoozed = await seed(u, { dueAt: sec(-6 * HOUR), notifyAt: sec(21 * HOUR) });
+    const current = await seed(u, { dueAt: T0, attempts: 5 });
+    await processDueReminders(deps(new FakeSender(() => 'retry')));
+    expect((await row(current)).status).toBe('failed');
+    expect((await pending()).map((r) => r.due_at)).toEqual([sec(-6 * HOUR), sec(6 * HOUR)]);
+    expect((await row(snoozed)).notify_at).toEqual(sec(21 * HOUR));
+  });
+
+  it('adiado que dispara depois de a próxima ser concluída antes da hora não a cria de novo', async () => {
+    const u = await seedUser();
+    await seedSub(u);
+    await seed(u, { dueAt: sec(-5 * HOUR), notifyAt: T0 });
+    await seed(u, { status: 'done', dueAt: sec(HOUR) });
+    await processDueReminders(deps(new FakeSender()));
+    expect((await pending()).map((r) => r.due_at)).toEqual([sec(7 * HOUR)]);
+  });
+
   it('não toca em outra série', async () => {
     const u = await seedUser();
     await seedSub(u);

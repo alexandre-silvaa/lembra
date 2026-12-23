@@ -414,6 +414,50 @@ describe('repetição por intervalo, editar', () => {
     expect(res.json().recurrence).toMatchObject({ anchorDay: 31, until: expect.any(String) });
   });
 
+  it('corrigir título e nota de um aviso enviado vale para os próximos, sem mudar horários', async () => {
+    const s = await sentSeries();
+    const before = await pending();
+    await patch(s.id, { title: '1 comprimido', note: 'Com água' });
+    expect((await call(ana, 'GET', `/reminders/${s.nextId}`)).json()).toMatchObject({ title: '1 comprimido', note: 'Com água' });
+    expect(await pending()).toEqual(before);
+    await patch(s.id, { note: null });
+    expect((await call(ana, 'GET', `/reminders/${s.nextId}`)).json()).toMatchObject({ title: '1 comprimido', note: null });
+  });
+
+  it('concluir a próxima com a anterior adiada cria a seguinte; concluir a adiada não repete a já concluída', async () => {
+    const s = await sentSeries();
+    await call(ana, 'POST', `/reminders/${s.id}/snooze`, { minutes: 60 });
+    await call(ana, 'POST', `/reminders/${s.nextId}/complete`);
+    const following = s.due.getTime() + 12 * HOUR;
+    expect((await pending()).map((r) => r.due_at.getTime())).toEqual([s.due.getTime(), following]);
+    await call(ana, 'POST', `/reminders/${s.id}/complete`);
+    expect((await pending()).map((r) => r.due_at.getTime())).toEqual([following]);
+  });
+
+  it('excluir o aviso enviado encerra a repetição', async () => {
+    const s = await sentSeries();
+    expect((await call(ana, 'DELETE', `/reminders/${s.id}`)).statusCode).toBe(204);
+    expect(await pending()).toEqual([]);
+  });
+
+  it('excluir o próximo encerra a repetição: adiar e concluir o enviado não a recomeça', async () => {
+    const s = await sentSeries();
+    await call(ana, 'DELETE', `/reminders/${s.nextId}`);
+    expect((await call(ana, 'GET', `/reminders/${s.id}`)).json()).toMatchObject({ status: 'sent', recurrence: null });
+    await call(ana, 'POST', `/reminders/${s.id}/snooze`, { minutes: 10 });
+    await call(ana, 'POST', `/reminders/${s.id}/complete`);
+    expect(await pending()).toEqual([]);
+  });
+
+  it('excluir um item do histórico não encerra a série; excluir de outra pessoa dá 404 e nada muda', async () => {
+    const s = await sentSeries();
+    const before = await pending();
+    expect((await call(bia, 'DELETE', `/reminders/${s.id}`)).statusCode).toBe(404);
+    await call(ana, 'POST', `/reminders/${s.id}/complete`);
+    expect((await call(ana, 'DELETE', `/reminders/${s.id}`)).statusCode).toBe(204);
+    expect(await pending()).toEqual(before);
+  });
+
   it('usuário B não altera a série de A', async () => {
     const s = await sentSeries();
     const before = await pending();

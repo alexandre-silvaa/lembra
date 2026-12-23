@@ -3,7 +3,7 @@ import { decryptField, encryptField, unwrapKey } from '../crypto/field.js';
 import { withUser } from '../db/pool.js';
 import { nextOccurrenceAfter, type Recurrence } from './recurrence.js';
 import { anchored, assertEndsAfter, assertInsideWindow, buildRecurrence, type RecurrenceInput } from './schedule.js';
-import { continueSeries } from './series.js';
+import { continueSeries, resumeAfter } from './series.js';
 import { encodeCursor, type Cursor } from './schemas.js';
 
 export type ReminderStatus = 'pending' | 'sent' | 'done' | 'failed' | 'cancelled';
@@ -167,8 +167,8 @@ function editedRecurrence(row: Row, patch: PatchInput, dueAt: Date, timezone: st
 }
 
 /**
- * A recorrência é da série, não da linha: editar uma ocorrência tem que valer para a próxima pendente,
- * senão "não repetir" continuaria disparando e um intervalo novo só valeria um aviso depois.
+ * Texto e recorrência são da série, não da linha: editar uma ocorrência tem que valer para as pendentes,
+ * senão uma dose corrigida continuaria avisando a antiga e "não repetir" continuaria disparando.
  */
 async function syncSeries(
   client: PoolClient,
@@ -179,10 +179,17 @@ async function syncSeries(
 ): Promise<void> {
   const { recurrence } = row;
   const reschedule = patch.dueAt !== undefined;
+  const others = "series_id = $1 and id <> $2 and status = 'pending'";
+  if (patch.title !== undefined) {
+    await client.query(`update reminders set title_enc = $3, updated_at = now() where ${others}`, [row.series_id, row.id, row.title_enc]);
+  }
+  if (patch.note !== undefined) {
+    await client.query(`update reminders set note_enc = $3, updated_at = now() where ${others}`, [row.series_id, row.id, row.note_enc]);
+  }
+
   const interval = recurrence?.freq === 'interval' || previous?.freq === 'interval';
   if (patch.recurrence === undefined && !(interval && reschedule)) return;
 
-  const others = "series_id = $1 and id <> $2 and status = 'pending'";
   // No intervalo os horários dependem da ocorrência editada: a pendente é refeita, não ajustada.
   if (!recurrence || interval) {
     await client.query(`delete from reminders where ${others}`, [row.series_id, row.id]);
@@ -206,7 +213,7 @@ async function syncSeries(
 
   // Uma ocorrência já enviada não passa mais pelo worker: se a série não tem próxima, ela nasce aqui.
   if (recurrence && row.status !== 'pending') {
-    const next = nextOccurrenceAfter(row.due_at, row.timezone, recurrence, now);
+    const next = nextOccurrenceAfter(row.due_at, row.timezone, recurrence, await resumeAfter(client, row, now));
     if (next) await continueSeries(client, row, next);
   }
 }
@@ -263,10 +270,26 @@ export async function updateReminder(
   });
 }
 
+/**
+ * Excluir um aviso ativo que se repete encerra a série, como a confirmação diz: as pendentes somem e as já
+ * enviadas perdem a repetição, senão adiar uma delas recomeçaria tudo. Um item do histórico sai sozinho.
+ */
 export async function deleteReminder(ctx: RepoContext, userId: string, id: string): Promise<boolean> {
   return withUser(ctx.pool, userId, async (client) => {
-    const r = await client.query('delete from reminders where id = $1', [id]);
-    return (r.rowCount ?? 0) > 0;
+    const found = await client.query<Row>(`select ${COLUMNS} from reminders where id = $1 for update`, [id]);
+    const row = found.rows[0];
+    if (!row) return false;
+    if (row.recurrence && PENDING_SCOPE.includes(row.status)) {
+      // Espera o worker terminar um envio da série: a próxima criada por ele precisa ser vista abaixo.
+      await client.query("select id from reminders where series_id = $1 and status = 'pending' order by id for update", [row.series_id]);
+      await client.query("delete from reminders where series_id = $1 and status = 'pending'", [row.series_id]);
+      await client.query(
+        "update reminders set recurrence = null, updated_at = now() where series_id = $1 and status in ('sent', 'failed')",
+        [row.series_id],
+      );
+    }
+    await client.query('delete from reminders where id = $1', [id]);
+    return true;
   });
 }
 
@@ -285,7 +308,7 @@ export async function completeReminder(
 
     // Concluir antes da hora não pode encerrar a série: o worker só cria a próxima ao enviar.
     if (row.status === 'pending' && row.recurrence) {
-      const next = nextOccurrenceAfter(row.due_at, row.timezone, row.recurrence, now);
+      const next = nextOccurrenceAfter(row.due_at, row.timezone, row.recurrence, await resumeAfter(client, row, now));
       if (next) await continueSeries(client, { ...row, user_id: userId }, next);
     }
     const r = await client.query<Row>(

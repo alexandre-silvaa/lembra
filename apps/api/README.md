@@ -97,7 +97,7 @@ Tudo em JSON. Rotas "com sessão" exigem o cookie `access`; as que alteram dados
 | `GET /me` | sim | `{ id, email, timezone }` |
 | `POST /reminders` | sim | cria `{ title, note?, dueAt, timezone, recurrence? }` (ver "Repetição") |
 | `GET /reminders?status=pending\|history&cursor=&limit=` | sim | lista paginada: `pending` traz `pending` e `sent`; `history` traz `done`, `failed` e `cancelled` |
-| `GET /reminders/:id` · `PATCH` · `DELETE` | sim | lê, altera (mudar `dueAt` reagenda) e apaga. A recorrência é da série: mudá-la numa ocorrência vale para a próxima pendente, e `recurrence: null` encerra a série |
+| `GET /reminders/:id` · `PATCH` · `DELETE` | sim | lê, altera (mudar `dueAt` reagenda) e apaga. A recorrência é da série: mudá-la numa ocorrência vale para a próxima pendente (título e nota também), e `recurrence: null` encerra a série. Apagar um aviso ativo que se repete também encerra a série |
 | `POST /reminders/:id/complete` | sim | conclui (uma série recorrente continua) |
 | `POST /reminders/:id/snooze` | sim | `{ minutes: 1..1440 }`: volta a `pending` mais tarde |
 | `GET /push/vapid-public-key` | sim | `{ publicKey }` |

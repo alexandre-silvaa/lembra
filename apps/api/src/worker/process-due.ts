@@ -5,7 +5,7 @@ import { withTx } from '../db/pool.js';
 import type { PushPayload, PushResult, PushSender } from '../push/sender.js';
 import { signActionToken } from '../reminders/action-token.js';
 import { nextOccurrenceAfter, type Recurrence } from '../reminders/recurrence.js';
-import { continueSeries, supersedePrevious } from '../reminders/series.js';
+import { continueSeries, resumeAfter, supersedePrevious } from '../reminders/series.js';
 
 export const DEFAULT_BATCH_SIZE = 50;
 export const DEFAULT_MAX_ATTEMPTS = 6;
@@ -175,13 +175,14 @@ async function deliver(
     return fail('decrypt_failed', null); // não perpetua uma série ilegível
   }
 
+  const after = row.recurrence ? await resumeAfter(client, row, now) : now;
   let body: string;
   let next: Date | null;
   try {
     const local = DateTime.fromJSDate(now, { zone: row.timezone });
     if (!local.isValid) throw new Error('fuso inválido');
     body = `Agora, às ${local.toFormat('HH:mm')}`;
-    next = row.recurrence ? nextOccurrenceAfter(row.due_at, row.timezone, row.recurrence, now) : null;
+    next = row.recurrence ? nextOccurrenceAfter(row.due_at, row.timezone, row.recurrence, after) : null;
   } catch {
     return fail('invalid_schedule', null);
   }
