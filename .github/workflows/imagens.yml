@@ -1,0 +1,62 @@
+name: Imagens
+
+# Chamado pelo CI, depois de todos os testes. Publica cada imagem com a tag do commit, sem "latest":
+# assim sempre se sabe qual versão está no ar.
+on:
+  workflow_call:
+
+permissions: {}
+
+env:
+  REGISTRO: ghcr.io/${{ github.repository_owner }}
+
+jobs:
+  construir:
+    strategy:
+      matrix:
+        include:
+          - { arquitetura: amd64, maquina: ubuntu-latest }
+          - { arquitetura: arm64, maquina: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.maquina }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      ARQUITETURA: ${{ matrix.arquitetura }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Construir
+        run: |
+          for app in api web; do
+            docker build -t "$REGISTRO/lembra-$app:$GITHUB_SHA-$ARQUITETURA" -f "apps/$app/Dockerfile" \
+              --build-arg VERSAO="$GITHUB_SHA" \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" .
+          done
+      - name: Publicar
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for app in api web; do docker push "$REGISTRO/lembra-$app:$GITHUB_SHA-$ARQUITETURA"; done
+
+  # Uma tag só para as duas arquiteturas; o Docker de cada máquina baixa a sua.
+  juntar:
+    needs: construir
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    steps:
+      - name: Juntar as arquiteturas
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for app in api web; do
+            imagem="$REGISTRO/lembra-$app:$GITHUB_SHA"
+            docker buildx imagetools create -t "$imagem" "$imagem-amd64" "$imagem-arm64"
+          done
