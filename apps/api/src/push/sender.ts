@@ -1,6 +1,6 @@
 // web-push 4 é ESM com exports nomeados (não há export default).
 import * as webpush from 'web-push';
-import type { Config } from '../config.js';
+import type { WorkerConfig } from '../config.js';
 
 export type PushSubscriptionInput = { endpoint: string; keys: { p256dh: string; auth: string } };
 
@@ -46,7 +46,7 @@ const REQUEST_TIMEOUT_MS = 10_000;
  * Qualquer outra falha (429, 5xx, erro de rede, recusa de configuração) pode passar: `retry`.
  * Nunca lança e nunca devolve o erro original, que poderia carregar o conteúdo enviado.
  */
-export function createWebPushSender(vapid: Config['vapid'], client: WebPushClient = webpush): PushSender {
+export function createWebPushSender(vapid: WorkerConfig['vapid'], client: WebPushClient = webpush): PushSender {
   return {
     async send(sub, payload) {
       try {

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 
-/** Apoio só de testes: variáveis mínimas para loadConfig, cadastro de usuários e chamadas autenticadas. */
+/** Apoio só de testes: variáveis mínimas para loadApiConfig, cadastro de usuários e chamadas autenticadas. */
 export const testEnv = {
   NODE_ENV: 'test',
   DATABASE_URL: 'postgres://x:x@localhost:5432/x',

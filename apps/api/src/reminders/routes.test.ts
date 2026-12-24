@@ -4,7 +4,7 @@ import { DateTime } from 'luxon';
 import { Writable } from 'node:stream';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
-import { loadConfig } from '../config.js';
+import { loadApiConfig } from '../config.js';
 import { setupTestDb, type TestDb } from '../db/test-db.js';
 import { signActionToken } from './action-token.js';
 
@@ -61,7 +61,7 @@ async function create(s: Session, extra: object = {}) {
 
 beforeAll(async () => {
   db = await setupTestDb();
-  app = await buildApp({ config: loadConfig(env), pool: db.appPool, redis: {} as Redis, limiter: allowAll });
+  app = await buildApp({ config: loadApiConfig(env), pool: db.appPool, redis: {} as Redis, limiter: allowAll });
 });
 
 afterAll(async () => {
@@ -621,7 +621,7 @@ describe('log', () => {
       },
     });
     const logged = await buildApp({
-      config: loadConfig(env),
+      config: loadApiConfig(env),
       pool: db.appPool,
       redis: {} as Redis,
       limiter: allowAll,

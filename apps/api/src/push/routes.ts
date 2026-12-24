@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import type { Pool } from 'pg';
 import { z } from 'zod';
-import type { Config } from '../config.js';
+import type { ApiConfig } from '../config.js';
 import { withUser } from '../db/pool.js';
 import { validationFailed } from '../http.js';
 
@@ -40,7 +40,7 @@ const subscribeBody = z.object({
 
 const unsubscribeBody = z.object({ endpoint: z.string().max(2048) });
 
-export const pushRoutes: FastifyPluginAsync<{ config: Config; pool: Pool }> = async (app, { config, pool }) => {
+export const pushRoutes: FastifyPluginAsync<{ config: ApiConfig; pool: Pool }> = async (app, { config, pool }) => {
   const auth = { preHandler: app.requireAuth };
 
   app.get('/push/vapid-public-key', auth, async () => ({ publicKey: config.vapid.publicKey }));

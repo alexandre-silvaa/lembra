@@ -1,14 +1,14 @@
 import pino from 'pino';
-import { loadConfig } from './config.js';
+import { loadWorkerConfig } from './config.js';
 import { createPool } from './db/pool.js';
 import { createWebPushSender } from './push/sender.js';
 import { startWorker } from './worker/loop.js';
 
 const POLL_INTERVAL_MS = 5000;
 
-const config = loadConfig(process.env);
+const config = loadWorkerConfig(process.env);
 const log = pino({ level: 'info' });
-const pool = createPool(config.workerDatabaseUrl);
+const pool = createPool(config.databaseUrl);
 
 const controller = new AbortController();
 const stop = () => controller.abort();

@@ -3,9 +3,9 @@ import type { FastifyInstance } from 'fastify';
 import type { Redis } from 'ioredis';
 import type { Pool } from 'pg';
 import { buildApp } from './app.js';
-import { loadConfig } from './config.js';
+import { loadApiConfig } from './config.js';
 
-const config = loadConfig({
+const config = loadApiConfig({
   NODE_ENV: 'test',
   DATABASE_URL: 'postgres://lembra_app:x@localhost:5432/lembra',
   WORKER_DATABASE_URL: 'postgres://lembra_worker:x@localhost:5432/lembra',

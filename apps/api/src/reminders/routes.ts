@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import type { Pool } from 'pg';
-import type { Config } from '../config.js';
+import type { ApiConfig } from '../config.js';
 import { invalidField, validationFailed } from '../http.js';
 import { ACTION_SNOOZE_MINUTES, InvalidActionTokenError, verifyActionToken } from './action-token.js';
 import {
@@ -29,7 +29,7 @@ import { InvalidScheduleError } from './schedule.js';
 const notFound = (reply: FastifyReply) => reply.code(404).send({ message: 'Lembrete não encontrado.' });
 const isPast = (dueAt: Date, now: Date) => dueAt.getTime() < now.getTime() - PAST_TOLERANCE_MS;
 
-export const reminderRoutes: FastifyPluginAsync<{ config: Config; pool: Pool }> = async (
+export const reminderRoutes: FastifyPluginAsync<{ config: ApiConfig; pool: Pool }> = async (
   app,
   { config, pool },
 ) => {

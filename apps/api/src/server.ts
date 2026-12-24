@@ -1,9 +1,9 @@
 import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
-import { loadConfig } from './config.js';
+import { loadApiConfig } from './config.js';
 import { createPool } from './db/pool.js';
 
-const config = loadConfig(process.env);
+const config = loadApiConfig(process.env);
 const pool = createPool(config.databaseUrl);
 // Redis fora do ar tem que falhar rápido: o limitador decide entre 503 (/auth) e seguir sem limite.
 const redis = new Redis(config.redisUrl, { maxRetriesPerRequest: 1, commandTimeout: 1000 });

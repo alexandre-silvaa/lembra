@@ -1,7 +1,7 @@
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import type { FastifyError, FastifyInstance, FastifyServerOptions } from 'fastify';
-import type { Config } from '../config.js';
+import type { ApiConfig } from '../config.js';
 
 export const BODY_LIMIT_BYTES = 100 * 1024;
 
@@ -21,7 +21,7 @@ const REDACT_PATHS = [
 ];
 
 /** Opções do pino: nível info e redação de cookie, authorization, senha, título e nota. */
-export function loggerOptions(config: Config, stream?: NodeJS.WritableStream): FastifyServerOptions['logger'] {
+export function loggerOptions(config: ApiConfig, stream?: NodeJS.WritableStream): FastifyServerOptions['logger'] {
   if (!stream && config.nodeEnv === 'test') return false;
   return {
     level: 'info',
@@ -37,7 +37,7 @@ const CLIENT_ERRORS: Record<number, string> = {
 };
 
 /** Cabeçalhos de segurança, CORS restrito ao front e respostas de erro que não vazam detalhes. */
-export async function registerHardening(app: FastifyInstance, config: Config): Promise<void> {
+export async function registerHardening(app: FastifyInstance, config: ApiConfig): Promise<void> {
   // A API só fala JSON. O Fastify aceita text/plain por padrão, um tipo "simples" que um
   // formulário de outro site consegue enviar sem pré-requisição CORS.
   app.removeContentTypeParser('text/plain');

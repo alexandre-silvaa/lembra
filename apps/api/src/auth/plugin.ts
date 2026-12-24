@@ -2,7 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import fastifyCookie from '@fastify/cookie';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
-import type { Config } from '../config.js';
+import type { ApiConfig } from '../config.js';
 import {
   ACCESS_TTL_MINUTES,
   InvalidAccessTokenError,
@@ -33,7 +33,7 @@ function sameValue(a: string, b: string): boolean {
   return ba.length === bb.length && timingSafeEqual(ba, bb);
 }
 
-export const authPlugin = fp<{ config: Config }>(
+export const authPlugin = fp<{ config: ApiConfig }>(
   async (app, { config }) => {
     await app.register(fastifyCookie);
 
