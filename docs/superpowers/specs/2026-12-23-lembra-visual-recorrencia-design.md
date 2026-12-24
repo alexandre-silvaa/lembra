@@ -46,7 +46,7 @@ troca de senha e IA.
 | A faixa não atravessa a meia-noite (início antes do fim) | caso raro; dá para incluir depois |
 | Primeiro aviso fora da faixa: "Agora" vai para o próximo início de faixa; horário escolhido mostra erro | não muda em silêncio um horário que a pessoa escolheu |
 | Editar outro campo não reinicia os N dias; ao editar, o término aparece como data | senão corrigir o título estenderia o tratamento |
-| Mudar o intervalo recalcula o próximo aviso já agendado | senão o intervalo novo só valeria um aviso depois |
+| Mudar o intervalo num aviso já enviado recalcula o próximo; num aviso ainda não enviado, vale o horário de "Quando" que está na tela | mudar o horário em silêncio contradiria a prévia; a pessoa pode ajustá-lo ali mesmo |
 | Estender uma série encerrada recria o próximo aviso | senão "estender" não teria efeito |
 | No intervalo, a notificação nova substitui a anterior no aparelho | evita uma pilha de avisos do mesmo remédio |
 | No histórico, o aviso substituído aparece como "Não concluído" | "Cancelado" sugeriria uma ação da pessoa |
