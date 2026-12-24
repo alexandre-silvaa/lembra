@@ -244,6 +244,8 @@ polegar. O fio fica a 24 px da borda.
 - Instalação no iPhone (é uma sequência, então vai numerada): 1. Toque em Compartilhar.
   2. Toque em Adicionar à Tela de Início. 3. Abra o lembra pelo ícone e ative as
   notificações.
+- Concluir pela tela pede confirmação (não dá para desfazer) e, se a repetição continua, diz isso.
+  Pela notificação, conclui direto.
 - Uma ação mantém o mesmo nome no fluxo: "Concluir" no botão e "Concluído" no aviso.
 
 **Ícone do PWA:** um nó simples em branco sobre anil, desenhado em SVG, com margem de
