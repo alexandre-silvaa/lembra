@@ -7,7 +7,7 @@ set -euo pipefail
 
 DADOS=${LEMBRA_DADOS:-/srv/lembra}
 AQUI=$(cd "$(dirname "$0")/.." && pwd)
-PRAZO=${LEMBRA_PRAZO:-60}               # segundos para tudo subir e a API responder
+PRAZO=${LEMBRA_PRAZO:-180}              # segundos para tudo subir e a API responder
 ESTABILIDADE=${LEMBRA_ESTABILIDADE:-15} # segundos que o worker precisa ficar de pé
 
 erro() { echo "$1" >&2; exit 2; }

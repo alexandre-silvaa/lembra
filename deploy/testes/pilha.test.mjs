@@ -28,6 +28,10 @@ describe('gerar-segredos.sh', () => {
     assert.deepEqual(modos.split('\n').map((l) => l.split(' ')[0]), ['700', '600', '600', '600', '600']);
   });
 
+  it('deixa o arquivo do site legível para o proxy, que roda sem privilégios', async () => {
+    assert.equal(await p.linux('stat -c %a /srv/lembra/site.caddy'), '644');
+  });
+
   it('não mostra nenhum segredo', async () => {
     for (const nome of ['api', 'worker', 'banco']) {
       for (const [chave, valor] of Object.entries(await arquivo(nome))) {
@@ -87,6 +91,28 @@ describe('pela borda', () => {
     await p.composto('restart');
     await p.esperarNoAr();
     assert.deepEqual(await p.titulos(ana), ['Sobrevive']);
+  });
+});
+
+describe('máquina de 1 GB', () => {
+  it('os limites de memória somados cabem na memória mais a reserva em disco', async () => {
+    const { services } = JSON.parse(await p.composto('config --format json'));
+    const borda = JSON.parse(await docker('inspect', `${p.borda}-caddy-1`))[0].HostConfig.Memory;
+    const ficam = Object.entries(services).filter(([nome]) => nome !== 'preparar');
+    for (const [nome, { mem_limit: limite }] of ficam) assert.ok(Number(limite) > 0, `${nome} sem limite`);
+    const total = ficam.reduce((soma, [, servico]) => soma + Number(servico.mem_limit), borda) / 2 ** 20;
+    assert.ok(total <= 1200, `${total} MiB`);
+  });
+
+  it('aguenta cadastros simultâneos sem ninguém ser derrubado por falta de memória', async () => {
+    const senhas = await Promise.allSettled(Array.from({ length: 8 }, () => p.cadastrar()));
+    assert.ok(senhas.some((r) => r.status === 'fulfilled'));
+    for (const servico of ['web', 'api', 'worker', 'postgres', 'redis']) {
+      const { State, RestartCount } = JSON.parse(await docker('inspect', p.conteiner(servico)))[0];
+      assert.deepEqual([servico, State.OOMKilled, RestartCount], [servico, false, 0]);
+    }
+    await p.composto('restart redis'); // zera o limite por IP para os próximos testes
+    await p.esperarNoAr();
   });
 });
 

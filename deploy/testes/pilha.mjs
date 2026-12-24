@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import https from 'node:https';
 import { tmpdir } from 'node:os';
@@ -24,6 +24,7 @@ export async function criarPilha() {
   const borda = `borda-${id}`;
   const dados = `lembra-dados-${id}`;
   const sites = await mkdtemp(join(tmpdir(), 'lembra-sites-'));
+  await chmod(sites, 0o755); // como em /srv/borda/sites: o Caddy não tem poder de ler pasta alheia fechada
   const envBorda = { BORDA_REDE: borda, BORDA_SITES: sites, BORDA_HTTP: '127.0.0.1:', BORDA_HTTPS: '127.0.0.1:' };
   const compostoBorda = (...args) => dockerCom(envBorda, 'compose', '-p', borda, '-f', 'deploy/borda/compose.yml', ...args);
   await docker('network', 'create', borda);

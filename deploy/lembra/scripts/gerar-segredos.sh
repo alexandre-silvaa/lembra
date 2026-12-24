@@ -62,6 +62,7 @@ DOMINIO=$1
 LEMBRA_REGISTRO=${LEMBRA_REGISTRO-ghcr.io/alexandre-silvaa/}
 FIM
 sed "s/^DOMINIO /$1 /" "$AQUI/site.caddy" > "$NOVO/site.caddy"
+chmod 644 "$NOVO/site.caddy" # não é segredo, e o Caddy da borda precisa ler
 
 mv "$NOVO/segredos" "$NOVO/config" "$NOVO/site.caddy" "$DADOS/"
 echo "Segredos criados em $DADOS/segredos."

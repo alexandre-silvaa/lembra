@@ -26,6 +26,7 @@
 ## Global Constraints
 
 - Branch `plano-lembra-deploy`. Commits em Conventional Commits, em português, sem menção ao Claude. Antes de cada commit, `npm run verify` na raiz com saída 0.
+- **Mudança em 24/12:** a A1 não teve vaga. A VM passa a ser a instância gratuita menor (1 GB de memória, amd64), com 2 GB de swap; as imagens saem para amd64 e arm64, e os limites de memória foram reduzidos.
 - Custo zero: VM `VM.Standard.A1.Flex` com 1 OCPU e 6 GB, Ubuntu 24.04 arm64. Limites gratuitos: 2 OCPUs, 12 GB, 200 GB de disco, 20 GB de Object Storage, 50.000 requisições por mês.
 - **Nada na VM é executado pelo Claude.** Ele entrega arquivos e o passo a passo; o dono roda e cola a saída, sem segredos.
 - Nunca ler nem exibir `.env*` nem segredos. Os arquivos de segredo ficam em `segredos/`, fora do Git, com permissão 600. Nenhum script imprime valor de segredo.
