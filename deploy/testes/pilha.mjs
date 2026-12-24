@@ -32,7 +32,7 @@ export async function criarPilha() {
   /** Roda um comando no Ubuntu dos testes, com a pasta de dados no mesmo lugar que na VM. */
   const linux = (comando, env = {}) =>
     docker(
-      'run', '--rm', '-v', '/var/run/docker.sock:/var/run/docker.sock', '-v', `${RAIZ}:/repo:ro`, '-v', `${dados}:/srv/lembra`,
+      'run', '--rm', '--add-host', 'host.docker.internal:host-gateway', '-v', '/var/run/docker.sock:/var/run/docker.sock', '-v', `${RAIZ}:/repo:ro`, '-v', `${dados}:/srv/lembra`,
       ...Object.entries({ BORDA_REDE: borda, COMPOSE_PROJECT_NAME: projeto, LEMBRA_REGISTRO: '', ...env }).flatMap(([k, v]) => ['-e', `${k}=${v}`]),
       LINUX, 'bash', '-c', comando,
     );
