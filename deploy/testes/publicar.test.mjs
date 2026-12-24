@@ -160,3 +160,30 @@ describe('primeira publicação que falha', () => {
     assert.equal(await p.estado('versao'), A);
   });
 });
+
+describe('imagens antigas', () => {
+  const registro = `teste.invalid/${id}/`;
+  const versoes = ['v1', 'v2', 'v3'];
+  const comRegistro = { LEMBRA_REGISTRO: registro };
+  let p;
+  before(async () => {
+    p = await preparar();
+  });
+  after(async () => {
+    await p?.apagar();
+    for (const v of versoes) for (const app of ['api', 'web']) await docker('rmi', `${registro}lembra-${app}:${v}`).catch(() => undefined);
+  });
+
+  it('ficam só a que está no ar e a anterior, para o disco não encher', async () => {
+    for (const v of versoes) {
+      // Como na VM: cada versão só chega na hora de ser publicada.
+      for (const app of ['api', 'web']) await docker('tag', `lembra-${app}:${VERSAO}`, `${registro}lembra-${app}:${v}`);
+      const { codigo, saida } = await p.publicar(v, comRegistro);
+      assert.equal(codigo, 0, saida);
+    }
+    const restantes = (await docker('images', '--format', '{{.Repository}}:{{.Tag}}')).split('\n').filter((nome) => nome.startsWith(registro)).sort();
+    assert.deepEqual(restantes, ['api:v2', 'api:v3', 'web:v2', 'web:v3'].map((nome) => `${registro}lembra-${nome}`));
+    assert.equal((await p.publicar('--voltar', comRegistro)).codigo, 0);
+    assert.equal(await p.estado('versao'), 'v2');
+  });
+});

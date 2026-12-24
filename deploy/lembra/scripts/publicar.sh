@@ -56,6 +56,21 @@ subir() {
   [[ $antes == true* && $antes == "$(retrato_do_worker "$versao")" ]] || { echo "O worker da versão $versao não ficou de pé." >&2; return 1; }
 }
 
+# Guarda só a versão no ar e a anterior, para o disco não encher. Imagens feitas na própria máquina ficam.
+apagar_antigas() {
+  local registro anterior imagem
+  registro=${LEMBRA_REGISTRO-$(sed -n 's/^LEMBRA_REGISTRO=//p' "$DADOS/config")}
+  anterior=$(ler versao-anterior)
+  [ -n "$registro" ] || return 0
+  docker image ls --format '{{.Repository}}:{{.Tag}}' | while read -r imagem; do
+    case $imagem in
+      "${registro}lembra-api:$nova" | "${registro}lembra-web:$nova") ;;
+      "${registro}lembra-api:$anterior" | "${registro}lembra-web:$anterior") ;;
+      "${registro}lembra-api:"* | "${registro}lembra-web:"*) docker image rm "$imagem" > /dev/null || true ;;
+    esac
+  done
+}
+
 falhar_sem_trocar() {
   echo "$1" >&2
   [ -n "$atual" ] || { echo 'Não há nenhuma versão no ar.' >&2; exit 3; }
@@ -83,6 +98,7 @@ if subir "$nova"; then
   # Publicar de novo a mesma versão não apaga para onde voltar.
   if [ -n "$atual" ] && [ "$atual" != "$nova" ]; then gravar versao-anterior "$atual"; fi
   gravar versao "$nova"
+  apagar_antigas || true # a versão já está no ar: uma imagem a mais não é motivo de erro
   echo "Versão $nova no ar."
   exit 0
 fi
