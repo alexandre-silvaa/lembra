@@ -1,0 +1,38 @@
+# Proxy de borda: o único que publica portas. Atende todos os apps da máquina, um arquivo por app em
+# /srv/borda/sites, e cuida dos certificados. Antes da primeira vez: docker network create borda
+name: borda
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    command: [caddy, run, --config, /etc/caddy/borda/Caddyfile, --adapter, caddyfile]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "5" }
+    environment:
+      ACME_CA: ${ACME_CA:-https://acme-v02.api.letsencrypt.org/directory}
+    ports:
+      - "${BORDA_HTTP:-80}:80"
+      - "${BORDA_HTTPS:-443}:443"
+    volumes:
+      # Pastas, e não arquivos: um arquivo trocado pelo git não apareceria dentro do contêiner.
+      - .:/etc/caddy/borda:ro
+      - ${BORDA_SITES:-/srv/borda/sites}:/etc/caddy/sites:ro
+      - certificados:/data
+      - estado:/config
+    networks: [borda]
+
+volumes:
+  certificados:
+  estado:
+
+networks:
+  borda:
+    name: ${BORDA_REDE:-borda}
+    external: true

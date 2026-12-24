@@ -6,10 +6,25 @@ const run = promisify(execFile);
 
 export const RAIZ = fileURLToPath(new URL('../..', import.meta.url));
 
-/** Roda o docker e devolve a saída padrão. Em caso de erro, a mensagem traz o que o comando escreveu. */
+/** Roda o docker e devolve a saída padrão. Em caso de erro, a exceção traz `code`, `stdout` e `stderr`. */
 export async function docker(...args) {
-  const { stdout } = await run('docker', args, { cwd: RAIZ, maxBuffer: 64 * 1024 * 1024 });
+  return dockerCom({}, ...args);
+}
+
+/** O mesmo, com variáveis de ambiente a mais. */
+export async function dockerCom(env, ...args) {
+  const { stdout } = await run('docker', args, {
+    cwd: RAIZ,
+    env: { ...process.env, ...env },
+    maxBuffer: 64 * 1024 * 1024,
+  });
   return stdout.trim();
+}
+
+/** Tudo o que um contêiner escreveu, nas duas saídas. */
+export async function logs(nome) {
+  const { stdout, stderr } = await run('docker', ['logs', nome], { maxBuffer: 64 * 1024 * 1024 });
+  return stdout + stderr;
 }
 
 /** Repete `fn` até ela não lançar erro; passado o prazo, lança o último. */

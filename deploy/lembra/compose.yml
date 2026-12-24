@@ -1,0 +1,123 @@
+# O lembra em produção. Só o serviço "web" conversa com o proxy de borda; nada aqui publica porta.
+# Quem sobe é scripts/publicar.sh, que informa a versão. As demais variáveis vêm de $LEMBRA_DADOS/config.
+name: lembra
+
+x-log: &log
+  driver: json-file
+  options: { max-size: 10m, max-file: "3" }
+
+x-restrito: &restrito
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  logging: *log
+
+services:
+  web:
+    <<: *restrito
+    image: ${LEMBRA_REGISTRO?}lembra-web:${LEMBRA_VERSAO?}
+    mem_limit: 128m
+    networks:
+      app:
+      borda:
+        aliases: [lembra-web]
+    depends_on:
+      api: { condition: service_healthy }
+
+  api:
+    <<: *restrito
+    image: ${LEMBRA_REGISTRO?}lembra-api:${LEMBRA_VERSAO?}
+    mem_limit: 512m
+    env_file: ["${LEMBRA_DADOS:-/srv/lembra}/segredos/api"]
+    environment:
+      NODE_ENV: production
+      WEB_ORIGIN: https://${DOMINIO?}
+      REDIS_URL: redis://redis:6379
+      # Os dois proxies (borda e web) estão em redes privadas do Docker. A borda reescreve
+      # X-Forwarded-For com o IP real, então o que o cliente forja não chega aqui.
+      TRUST_PROXY: uniquelocal
+    networks: [app, dados]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+    depends_on:
+      preparar: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    <<: *restrito
+    image: ${LEMBRA_REGISTRO?}lembra-api:${LEMBRA_VERSAO?}
+    command: [node, dist/worker.js]
+    mem_limit: 512m
+    env_file: ["${LEMBRA_DADOS:-/srv/lembra}/segredos/worker"]
+    environment:
+      NODE_ENV: production
+    # O único que sai para a internet: fala com os serviços de push.
+    networks: [dados, saida]
+    depends_on:
+      preparar: { condition: service_completed_successfully }
+
+  # Aplica as migrações e dá senha aos papéis do banco; roda e termina.
+  preparar:
+    <<: *restrito
+    image: ${LEMBRA_REGISTRO?}lembra-api:${LEMBRA_VERSAO?}
+    command: [node, dist/db/provision-cli.js]
+    restart: "no"
+    env_file: ["${LEMBRA_DADOS:-/srv/lembra}/segredos/banco"]
+    networks: [dados]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    logging: *log
+    mem_limit: 1g
+    shm_size: 128m
+    security_opt: ["no-new-privileges:true"]
+    env_file: ["${LEMBRA_DADOS:-/srv/lembra}/segredos/banco"]
+    environment:
+      POSTGRES_DB: lembra
+    volumes: ["postgres:/var/lib/postgresql/data"]
+    networks: [dados]
+    healthcheck:
+      # Por TCP: durante a criação do banco, o Postgres provisório só atende pelo socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "lembra"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+
+  # Guarda só contadores do limite de requisições: pode perder tudo ao reiniciar.
+  redis:
+    <<: *restrito
+    image: redis:7
+    user: redis
+    command: [redis-server, --save, "", --appendonly, "no", --maxmemory, 128mb, --maxmemory-policy, volatile-ttl]
+    mem_limit: 192m
+    tmpfs: [/data]
+    networks: [dados]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+
+volumes:
+  postgres:
+
+networks:
+  app: { internal: true }
+  dados: { internal: true }
+  saida:
+  borda:
+    name: ${BORDA_REDE:-borda}
+    external: true

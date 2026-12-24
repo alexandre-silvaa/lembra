@@ -10,3 +10,6 @@ coverage/
 
 # Espaço de trabalho local da execução do plano
 .superpowers/
+
+# Segredos de produção, caso a pasta de dados fique dentro do repositório
+segredos/
