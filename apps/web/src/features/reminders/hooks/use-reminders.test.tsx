@@ -70,6 +70,8 @@ describe('useReminders e mutações', () => {
     await waitFor(() => expect(result.current.list.data?.[0]?.status).toBe('pending'));
     const notifyAt = new Date(result.current.list.data![0]!.notifyAt!).getTime();
     expect(notifyAt).toBeGreaterThanOrEqual(before + 10 * 60_000 - 1000);
+    // Espera a resposta: a busca que vem depois dela cairia no teste seguinte.
+    await waitFor(() => expect(result.current.mutations.snooze.isSuccess).toBe(true));
   });
 
   it('create invalida a lista e o novo lembrete aparece', async () => {
