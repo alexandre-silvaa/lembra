@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { Redis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
-import { loadConfig } from '../config.js';
+import { loadApiConfig } from '../config.js';
 import { setupTestDb, type TestDb } from '../db/test-db.js';
 
 const REDIS_URL = process.env.TEST_REDIS_URL ?? 'redis://localhost:6379';
@@ -35,9 +35,9 @@ function login(a: FastifyInstance, remoteAddress: string, body: object = wrong, 
 beforeAll(async () => {
   db = await setupTestDb();
   redis = new Redis(REDIS_URL, { db: TEST_DB });
-  app = await buildApp({ config: loadConfig(env), pool: db.appPool, redis });
+  app = await buildApp({ config: loadApiConfig(env), pool: db.appPool, redis });
   proxied = await buildApp({
-    config: loadConfig({ ...env, TRUST_PROXY: 'true' }),
+    config: loadApiConfig({ ...env, TRUST_PROXY: 'true' }),
     pool: db.appPool,
     redis,
   });
@@ -174,7 +174,7 @@ describe('Redis fora do ar', () => {
     });
     await dead.connect();
     dead.disconnect();
-    const broken = await buildApp({ config: loadConfig(env), pool: db.appPool, redis: dead });
+    const broken = await buildApp({ config: loadApiConfig(env), pool: db.appPool, redis: dead });
     try {
       const l = await login(broken, '10.0.0.1');
       expect(l.statusCode).toBe(503);

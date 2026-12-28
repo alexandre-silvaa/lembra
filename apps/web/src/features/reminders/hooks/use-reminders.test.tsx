@@ -5,6 +5,7 @@ import type { IReminderApi } from '@/shared/@types/api';
 import { server } from '@/test/server';
 import { createWrapper } from '@/test/wrapper';
 import { useHistory } from './use-history';
+import { useReminder } from './use-reminder';
 import { useReminderMutations } from './use-reminder-mutations';
 import { useReminders } from './use-reminders';
 
@@ -103,6 +104,85 @@ describe('useReminders e mutações', () => {
     const two = renderHook(() => useReminders(), { wrapper: second.wrapper });
     await waitFor(() => expect(two.result.current.data).toHaveLength(1));
     expect(state.listCalls).toBe(2);
+  });
+});
+
+describe('o que é buscado depois de salvar', () => {
+  /** Responde por qualquer lembrete e anota cada GET. */
+  function recordGets() {
+    const state = { gets: [] as string[], title: 'antigo' };
+    server.use(
+      mswHttp.get('/api/reminders', ({ request }) => {
+        state.gets.push(new URL(request.url).searchParams.get('status')!);
+        return HttpResponse.json({ items: [], nextCursor: null });
+      }),
+      mswHttp.get('/api/reminders/:id', ({ params }) => {
+        state.gets.push(String(params.id));
+        return HttpResponse.json({ ...make(String(params.id)), title: state.title });
+      }),
+      mswHttp.post('/api/reminders', () => HttpResponse.json(make('novo'), { status: 201 })),
+      mswHttp.patch('/api/reminders/:id', ({ params }) => HttpResponse.json(make(String(params.id)))),
+      mswHttp.delete('/api/reminders/:id', () => new HttpResponse(null, { status: 204 })),
+    );
+    return state;
+  }
+  const body = { title: 'novo', dueAt: make('x').dueAt, timezone: 'America/Sao_Paulo', recurrence: null };
+  const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+
+  it('criar atualiza a lista fechada, mas não rebusca lembretes abertos antes nem o histórico fechado', async () => {
+    const state = recordGets();
+    const { wrapper } = createWrapper();
+    const visited = renderHook(() => ({ one: useReminder('a'), history: useHistory(), list: useReminders() }), { wrapper });
+    await waitFor(() => expect([...state.gets].sort()).toEqual(['a', 'history', 'pending']));
+    await waitFor(() => expect(visited.result.current.one.isSuccess).toBe(true));
+    visited.unmount();
+    state.gets.length = 0;
+
+    const { result } = renderHook(() => useReminderMutations(), { wrapper });
+    await act(() => result.current.create.mutateAsync(body));
+    await settle();
+    expect(state.gets).toEqual(['pending']);
+  });
+
+  it('excluir não busca de novo o lembrete que acabou de sair', async () => {
+    const state = recordGets();
+    const { wrapper } = createWrapper();
+    const { result } = renderHook(() => ({ one: useReminder('a'), mutations: useReminderMutations(), list: useReminders() }), { wrapper });
+    await waitFor(() => expect(result.current.one.isSuccess).toBe(true));
+    await waitFor(() => expect(result.current.list.isSuccess).toBe(true));
+    state.gets.length = 0;
+    await act(() => result.current.mutations.remove.mutateAsync('a'));
+    await settle();
+    expect(state.gets).toEqual(['pending']);
+  });
+
+  it('reabrir um lembrete depois de salvar nunca mostra o conteúdo antigo', async () => {
+    const state = recordGets();
+    const { wrapper } = createWrapper();
+    const first = renderHook(() => ({ one: useReminder('a'), mutations: useReminderMutations() }), { wrapper });
+    await waitFor(() => expect(first.result.current.one.data?.title).toBe('antigo'));
+    state.title = 'corrigido';
+    await act(() => first.result.current.mutations.update.mutateAsync({ id: 'a', body: { title: 'corrigido' } }));
+    first.unmount();
+    await settle();
+
+    const titles: (string | undefined)[] = [];
+    const again = renderHook(() => {
+      const query = useReminder('a');
+      titles.push(query.data?.title);
+      return query;
+    }, { wrapper });
+    await waitFor(() => expect(again.result.current.data?.title).toBe('corrigido'));
+    expect(titles).not.toContain('antigo');
+  });
+
+  it('o histórico aberto é atualizado', async () => {
+    const state = recordGets();
+    const { wrapper } = createWrapper();
+    const { result } = renderHook(() => ({ history: useHistory(), mutations: useReminderMutations() }), { wrapper });
+    await waitFor(() => expect(state.gets).toEqual(['history']));
+    await act(() => result.current.mutations.create.mutateAsync(body));
+    await waitFor(() => expect(state.gets).toEqual(['history', 'history']));
   });
 });
 

@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Redis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
-import { loadConfig } from '../config.js';
+import { loadApiConfig } from '../config.js';
 import { setupTestDb, type TestDb } from '../db/test-db.js';
 import { hashPassword } from './passwords.js';
 
@@ -56,7 +56,7 @@ function withSession(res: Res, method: 'GET' | 'POST', url: string, csrfHeader?:
 
 beforeAll(async () => {
   db = await setupTestDb();
-  app = await buildApp({ config: loadConfig(env), pool: db.appPool, redis: {} as Redis, limiter: allowAll });
+  app = await buildApp({ config: loadApiConfig(env), pool: db.appPool, redis: {} as Redis, limiter: allowAll });
 });
 
 afterAll(async () => {
@@ -155,7 +155,7 @@ describe('POST /auth/login', () => {
 describe('cookies em produção', () => {
   it('ficam Secure fora do ambiente de teste', async () => {
     const prod = await buildApp({
-      config: loadConfig({ ...env, NODE_ENV: 'production' }),
+      config: loadApiConfig({ ...env, NODE_ENV: 'production' }),
       pool: db.appPool,
       redis: {} as Redis,
       limiter: allowAll,

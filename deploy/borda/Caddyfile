@@ -1,0 +1,28 @@
+{
+	acme_ca {$ACME_CA}
+	servers {
+		# Sem HTTP/3: ele usa UDP, e só as portas TCP 80 e 443 ficam abertas.
+		protocols h1 h2
+	}
+}
+
+# O que todo app recebe com "import padrao". Sem trusted_proxies: quem chega aqui é a internet, então o
+# X-Forwarded-For do cliente é descartado e reescrito com o IP real.
+(padrao) {
+	header {
+		Strict-Transport-Security max-age=31536000
+		-Server
+		-Via
+	}
+	log {
+		output stdout
+		# Sem cabeçalhos: cookie e tokens não entram no log.
+		format filter {
+			wrap json
+			request>headers delete
+			resp_headers delete
+		}
+	}
+}
+
+import /etc/caddy/sites/*.caddy

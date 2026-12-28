@@ -3,7 +3,7 @@ import type { Redis } from 'ioredis';
 import type { Pool } from 'pg';
 import { authPlugin } from './auth/plugin.js';
 import { authRoutes } from './auth/routes.js';
-import type { Config } from './config.js';
+import type { ApiConfig } from './config.js';
 import { recordAudit, type AuditFn } from './security/audit.js';
 import { BODY_LIMIT_BYTES, loggerOptions, registerHardening } from './security/hardening.js';
 import { pushRoutes } from './push/routes.js';
@@ -12,7 +12,7 @@ import { createSlidingWindowLimiter, type Limiter } from './security/rate-limit.
 import { rateLimitPlugin } from './security/rate-limit-plugin.js';
 
 export type AppDeps = {
-  readonly config: Config;
+  readonly config: ApiConfig;
   readonly pool: Pool;
   readonly redis: Redis;
   /** Padrão: janela deslizante no Redis. Os testes de rotas injetam um limitador que sempre permite. */

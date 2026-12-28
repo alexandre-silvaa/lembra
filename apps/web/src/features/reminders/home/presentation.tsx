@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import Button from '@/shared/components/button';
 import { GearIcon } from '@/shared/components/icons';
 import SnoozeSheet from '../form/components/snooze-sheet';
+import CompleteConfirm from './components/complete-confirm';
 import DayPeriods from './components/day-periods';
 import DayRuler from './components/day-ruler';
 import EmptyState from './components/empty-state';
@@ -99,6 +100,7 @@ export default function HomePresentation(props: IHomePresentation) {
         </>
       )}
 
+      <CompleteConfirm reminder={props.confirming} onConfirm={props.onConfirmComplete} onCancel={props.onCancelComplete} />
       <SnoozeSheet
         open={props.snoozing !== null}
         timezone={props.snoozing?.timezone ?? 'UTC'}

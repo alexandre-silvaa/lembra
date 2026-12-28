@@ -13,6 +13,7 @@ describe('shouldDehydrateQuery', () => {
     expect(shouldDehydrateQuery(query(['reminders', 'u1', 'pending'], 'error'))).toBe(false);
     expect(shouldDehydrateQuery(query(['reminders', 'u1', 'pending'], 'pending'))).toBe(false);
     expect(shouldDehydrateQuery(query(['me'], 'success'))).toBe(false);
+    expect(shouldDehydrateQuery(query(['reminders', 'u1', 'one', 'a'], 'success'))).toBe(false); // o formulário sempre busca o atual
   });
 });
 

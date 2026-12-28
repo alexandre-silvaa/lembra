@@ -1,0 +1,6 @@
+# Para usar o lembra no próprio computador, sem domínio nem proxy de borda: http://localhost:8088
+# Só este computador alcança a porta. O navegador trata localhost como seguro, então cookies, instalação e
+# notificações funcionam sem HTTPS. Junto com compose.yml: -f compose.yml -f compose.local.yml
+services:
+  web:
+    ports: ["127.0.0.1:8088:8080"]

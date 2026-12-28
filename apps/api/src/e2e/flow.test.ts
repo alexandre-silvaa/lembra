@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { Redis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
-import { loadConfig } from '../config.js';
+import { loadApiConfig } from '../config.js';
 import { setupTestDb, type TestDb } from '../db/test-db.js';
 import type { PushPayload, PushResult, PushSender } from '../push/sender.js';
 import { testEnv } from '../testing/session.js';
@@ -10,7 +10,7 @@ import { processDueReminders } from '../worker/process-due.js';
 
 const REDIS_URL = process.env.TEST_REDIS_URL ?? 'redis://localhost:6379';
 const TEST_DB = 4;
-const config = loadConfig({ ...testEnv, REDIS_URL });
+const config = loadApiConfig({ ...testEnv, REDIS_URL });
 
 let db: TestDb;
 let redis: Redis;

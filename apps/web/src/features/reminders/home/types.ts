@@ -43,7 +43,12 @@ export type IHomePresentation = {
   readonly online: boolean;
   /** Ids com o círculo marcado (animação antes de sair da lista). */
   readonly completing: ReadonlySet<string>;
+  /** Toque no círculo: pede confirmação. */
   readonly onComplete: (id: string) => void;
+  /** Lembrete à espera da confirmação de concluir, ou null. `continues`: a repetição ainda tem avisos depois deste. */
+  readonly confirming: { readonly title: string; readonly continues: boolean } | null;
+  readonly onConfirmComplete: () => void;
+  readonly onCancelComplete: () => void;
   /** Lembrete cuja folha de adiar está aberta, ou null. */
   readonly snoozing: { readonly id: string; readonly timezone: string } | null;
   readonly onSnooze: (id: string) => void;

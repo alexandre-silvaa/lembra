@@ -14,31 +14,43 @@ const trustProxy = z
     return v;
   });
 
-const envSchema = z.object({
+const sharedSchema = z.object({
+  MASTER_KEY: masterKey,
+  JWT_SECRET: z.string().min(32),
+  VAPID_PUBLIC_KEY: z.string().min(1),
+});
+
+const apiSchema = sharedSchema.extend({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   DATABASE_URL: z.string().min(1),
-  WORKER_DATABASE_URL: z.string().min(1),
   REDIS_URL: z.string().min(1),
-  MASTER_KEY: masterKey,
-  JWT_SECRET: z.string().min(32),
   WEB_ORIGIN: z.url(),
   TRUST_PROXY: trustProxy,
-  VAPID_PUBLIC_KEY: z.string().min(1),
+});
+
+const workerSchema = sharedSchema.extend({
+  WORKER_DATABASE_URL: z.string().min(1),
   VAPID_PRIVATE_KEY: z.string().min(1),
   VAPID_SUBJECT: z.string().min(1),
 });
 
-export type Config = {
+export type ApiConfig = {
   readonly nodeEnv: 'development' | 'test' | 'production';
   readonly port: number;
   readonly databaseUrl: string;
-  readonly workerDatabaseUrl: string;
   readonly redisUrl: string;
   readonly masterKey: Buffer;
   readonly jwtSecret: string;
   readonly webOrigin: string;
   readonly trustProxy: boolean | string;
+  readonly vapid: { readonly publicKey: string };
+};
+
+export type WorkerConfig = {
+  readonly databaseUrl: string;
+  readonly masterKey: Buffer;
+  readonly jwtSecret: string;
   readonly vapid: {
     readonly publicKey: string;
     readonly privateKey: string;
@@ -46,23 +58,32 @@ export type Config = {
   };
 };
 
-/** Valida as variáveis de ambiente e devolve a configuração tipada. Lança ZodError se inválida. */
-export function loadConfig(env: NodeJS.ProcessEnv): Config {
-  const e = envSchema.parse(env);
+/**
+ * Configuração da API. Não pede nem carrega o que é só do worker (a conexão que lê todos os usuários e a
+ * chave privada do push): uma API invadida não pode entregar esses segredos. Lança ZodError se inválida.
+ */
+export function loadApiConfig(env: NodeJS.ProcessEnv): ApiConfig {
+  const e = apiSchema.parse(env);
   return {
     nodeEnv: e.NODE_ENV,
     port: e.PORT,
     databaseUrl: e.DATABASE_URL,
-    workerDatabaseUrl: e.WORKER_DATABASE_URL,
     redisUrl: e.REDIS_URL,
     masterKey: e.MASTER_KEY,
     jwtSecret: e.JWT_SECRET,
     webOrigin: e.WEB_ORIGIN,
     trustProxy: e.TRUST_PROXY,
-    vapid: {
-      publicKey: e.VAPID_PUBLIC_KEY,
-      privateKey: e.VAPID_PRIVATE_KEY,
-      subject: e.VAPID_SUBJECT,
-    },
+    vapid: { publicKey: e.VAPID_PUBLIC_KEY },
+  };
+}
+
+/** Configuração do worker. Lança ZodError se inválida. */
+export function loadWorkerConfig(env: NodeJS.ProcessEnv): WorkerConfig {
+  const e = workerSchema.parse(env);
+  return {
+    databaseUrl: e.WORKER_DATABASE_URL,
+    masterKey: e.MASTER_KEY,
+    jwtSecret: e.JWT_SECRET,
+    vapid: { publicKey: e.VAPID_PUBLIC_KEY, privateKey: e.VAPID_PRIVATE_KEY, subject: e.VAPID_SUBJECT },
   };
 }

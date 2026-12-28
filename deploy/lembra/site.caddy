@@ -1,0 +1,6 @@
+# Entrada do lembra no proxy de borda. gerar-segredos.sh troca DOMINIO e grava em $LEMBRA_DADOS/site.caddy;
+# a cópia que vale fica em /srv/borda/sites/lembra.caddy.
+DOMINIO {
+	import padrao
+	reverse_proxy lembra-web:8080
+}

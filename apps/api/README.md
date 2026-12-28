@@ -30,6 +30,8 @@ Defina no ambiente (ou num `.env` que **não** vai para o Git; o `.gitignore` j�
 | `TRUST_PROXY` | veja a nota abaixo (padrão: desligado) | |
 | `NODE_ENV` | `development`, `test` ou `production` (cookies `Secure` fora de teste) | |
 
+Cada processo só exige o que usa. **A API não precisa, e em produção não deve receber,** `WORKER_DATABASE_URL`, `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT`. O worker não precisa de `DATABASE_URL`, `REDIS_URL`, `WEB_ORIGIN`, `PORT` e `TRUST_PROXY`.
+
 Só para preparar o banco (comando do passo 2):
 
 | Variável | Para quê |

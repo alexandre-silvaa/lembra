@@ -8,7 +8,7 @@ const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Só lembretes que já carregaram com sucesso vão para o aparelho; nada de sessão, erro ou carga em andamento. */
 export const shouldDehydrateQuery = (query: Query): boolean =>
-  query.queryKey[0] === 'reminders' && query.state.status === 'success';
+  query.queryKey[0] === 'reminders' && query.queryKey[2] !== 'one' && query.state.status === 'success';
 
 // Cada logout encerra a "geração" dos persisters: gravação atrasada (throttle) de quem já saiu é descartada.
 let generation = 0;

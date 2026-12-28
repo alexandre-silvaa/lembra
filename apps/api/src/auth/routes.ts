@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import type { Pool } from 'pg';
 import { z } from 'zod';
-import type { Config } from '../config.js';
+import type { ApiConfig } from '../config.js';
 import { withUser } from '../db/pool.js';
 import { validationFailed } from '../http.js';
 import type { AuditFn } from '../security/audit.js';
@@ -38,7 +38,7 @@ type UserRow = { id: string; email: string; timezone: string };
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
-export const authRoutes: FastifyPluginAsync<{ config: Config; pool: Pool; audit: AuditFn }> = async (
+export const authRoutes: FastifyPluginAsync<{ config: ApiConfig; pool: Pool; audit: AuditFn }> = async (
   app,
   { config, pool, audit },
 ) => {

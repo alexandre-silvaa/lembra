@@ -3,13 +3,13 @@ import type { Redis } from 'ioredis';
 import { Writable } from 'node:stream';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
-import { loadConfig } from '../config.js';
+import { loadApiConfig } from '../config.js';
 import { setupTestDb, type TestDb } from '../db/test-db.js';
 import { signActionToken } from '../reminders/action-token.js';
 import { allowAll, makeCall, signUp, testEnv } from '../testing/session.js';
 import { BODY_LIMIT_BYTES, loggerOptions, registerHardening } from './hardening.js';
 
-const config = loadConfig(testEnv);
+const config = loadApiConfig(testEnv);
 const ORIGIN = 'https://lembra.exemplo.com';
 
 let logs: string[];

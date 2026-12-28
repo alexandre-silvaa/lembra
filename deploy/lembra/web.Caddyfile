@@ -1,0 +1,49 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+	servers {
+		# Só o proxy de borda fala com este servidor, por uma rede privada do Docker. Confiar nela mantém
+		# o IP real que ele informou, usado no limite de requisições.
+		trusted_proxies static private_ranges
+	}
+}
+
+:8080 {
+	encode zstd gzip
+
+	handle_path /api/* {
+		reverse_proxy api:3000
+	}
+
+	handle {
+		root * /srv
+		header {
+			Content-Security-Policy "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+			X-Content-Type-Options nosniff
+			Referrer-Policy same-origin
+			-Server
+		}
+
+		# Um arquivo que não existe mais (aba aberta durante uma publicação) dá 404. Devolver o index.html
+		# no lugar de um .js quebraria a página com um erro difícil de entender.
+		@inexistente {
+			path_regexp \.[A-Za-z0-9]+$
+			not file
+		}
+		handle @inexistente {
+			respond 404
+		}
+
+		handle /assets/* {
+			header Cache-Control "public, max-age=31536000, immutable"
+			file_server
+		}
+
+		handle {
+			header Cache-Control no-cache
+			try_files {path} /index.html
+			file_server
+		}
+	}
+}

@@ -116,10 +116,60 @@ describe('tela inicial', () => {
     renderRoute('/');
     const row = (await screen.findByText('Buscar encomenda')).closest('li')!;
     await userEvent.click(within(row).getByRole('button', { name: /Concluir/ }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Concluir' }));
     expect(row).toHaveClass('concluindo');
 
     await waitFor(() => expect(screen.queryByText('Buscar encomenda')).not.toBeInTheDocument());
     expect(await screen.findByText('Concluído.')).toBeInTheDocument();
+  });
+
+  describe('confirmação de concluir', () => {
+    const askToComplete = async (items: IReminderApi[], title: string) => {
+      listServer(items);
+      let calls = 0;
+      server.use(
+        mswHttp.post('/api/reminders/:id/complete', ({ params }) => {
+          calls++;
+          return HttpResponse.json({ ...items.find((item) => item.id === params.id)!, status: 'done' });
+        }),
+      );
+      renderRoute('/');
+      const row = (await screen.findByText(title)).closest('li')!;
+      await userEvent.click(within(row).getByRole('button', { name: /Concluir/ }));
+      return { row, dialog: screen.getByRole('dialog', { name: 'Concluir lembrete' }), calls: () => calls };
+    };
+
+    it('pergunta pelo título e não conclui antes da resposta', async () => {
+      const { row, dialog, calls } = await askToComplete(fixtures(), 'Buscar encomenda');
+      expect(within(dialog).getByText('Concluir "Buscar encomenda"?')).toBeInTheDocument();
+      expect(within(dialog).queryByText(/repetição/)).not.toBeInTheDocument();
+      expect(row).not.toHaveClass('concluindo');
+      expect(calls()).toBe(0);
+    });
+
+    it.each([
+      ['Cancelar', () => userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))],
+      ['Fechar', () => userEvent.click(screen.getByRole('button', { name: 'Fechar' }))],
+      ['Esc', () => userEvent.keyboard('{Escape}')],
+    ])('%s fecha sem concluir', async (_nome, close) => {
+      const { row, calls } = await askToComplete(fixtures(), 'Buscar encomenda');
+      await close();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      await new Promise((resolve) => setTimeout(resolve, 400)); // passa do tempo da animação
+      expect(row).toBeInTheDocument();
+      expect(calls()).toBe(0);
+    });
+
+    it('se ainda repete, diz que só este aviso será concluído', async () => {
+      const { dialog } = await askToComplete(fixtures(), 'Remédio');
+      expect(within(dialog).getByText(/Só este aviso será concluído\. A repetição continua\./)).toBeInTheDocument();
+    });
+
+    it('no último aviso da repetição, não promete que ela continua', async () => {
+      const last = make('r9', 'Antibiótico', '2026-12-15T12:00:00Z', { recurrence: { freq: 'daily', until: '2026-12-16T03:00:00Z' } });
+      const { dialog } = await askToComplete([last], 'Antibiótico');
+      expect(within(dialog).queryByText(/repetição/)).not.toBeInTheDocument();
+    });
   });
 
   it('com movimento reduzido não aplica a animação', async () => {
@@ -129,6 +179,7 @@ describe('tela inicial', () => {
     renderRoute('/');
     const row = (await screen.findByText('Buscar encomenda')).closest('li')!;
     await userEvent.click(within(row).getByRole('button', { name: /Concluir/ }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Concluir' }));
     expect(row).not.toHaveClass('concluindo');
   });
 

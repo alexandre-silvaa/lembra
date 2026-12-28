@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { Redis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
-import { loadConfig } from '../config.js';
+import { loadApiConfig } from '../config.js';
 import { setupTestDb, type TestDb } from '../db/test-db.js';
 import { allowAll, makeCall, signUp, testEnv } from '../testing/session.js';
 import { recordAudit } from './audit.js';
@@ -31,7 +31,7 @@ const login = (password: string, a: FastifyInstance = app, email = registration.
 
 beforeAll(async () => {
   db = await setupTestDb();
-  app = await buildApp({ config: loadConfig(testEnv), pool: db.appPool, redis: {} as Redis, limiter: allowAll });
+  app = await buildApp({ config: loadApiConfig(testEnv), pool: db.appPool, redis: {} as Redis, limiter: allowAll });
   call = makeCall(app);
 });
 
@@ -177,7 +177,7 @@ describe('429 gera rate_limited', () => {
 
   beforeAll(async () => {
     redis = new Redis(REDIS_URL, { db: TEST_DB });
-    limited = await buildApp({ config: loadConfig(testEnv), pool: db.appPool, redis });
+    limited = await buildApp({ config: loadApiConfig(testEnv), pool: db.appPool, redis });
   });
 
   beforeEach(async () => {

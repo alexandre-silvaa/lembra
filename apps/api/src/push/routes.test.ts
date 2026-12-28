@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Redis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
-import { loadConfig } from '../config.js';
+import { loadApiConfig } from '../config.js';
 import { setupTestDb, type TestDb } from '../db/test-db.js';
 import { allowAll, makeCall, signUp, testEnv, type Session } from '../testing/session.js';
 
@@ -22,7 +22,7 @@ const rows = () => db.adminPool.query('select user_id, endpoint, p256dh, auth fr
 
 beforeAll(async () => {
   db = await setupTestDb();
-  app = await buildApp({ config: loadConfig(testEnv), pool: db.appPool, redis: {} as Redis, limiter: allowAll });
+  app = await buildApp({ config: loadApiConfig(testEnv), pool: db.appPool, redis: {} as Redis, limiter: allowAll });
   call = makeCall(app);
 });
 
